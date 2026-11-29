@@ -38,6 +38,16 @@ blueprint:
           default: note4_va
           selector:
             text: {}
+        device_online:
+          name: Note 4 online entity
+          description: >-
+            Optional. Any entity of the Note 4 (its battery sensor, say). When it
+            comes back from `unavailable` - after a restart or an update - the data
+            is sent at once instead of at the next scheduled run.
+          default: []
+          selector:
+            entity:
+              multiple: true
         language:
           name: Language
           description: Language of the texts this blueprint writes.
@@ -184,6 +194,9 @@ max: 3
 max_exceeded: silent
 
 triggers:
+  - trigger: state
+    entity_id: !input device_online
+    from: "unavailable"
   - trigger: state
     entity_id: !input alarm_sensors
   - trigger: state
