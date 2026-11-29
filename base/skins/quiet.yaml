@@ -27,12 +27,12 @@ font:
   - id: quiet_small           # grey whispers
     file: "gfonts://Instrument Sans@500"
     size: 13
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: quiet_tiny
     file: "gfonts://Instrument Sans@500"
-    size: 11
-    bpp: 4
+    size: 12
+    bpp: 1
     glyphsets: [GF_Latin_Core]
 
 esphome:

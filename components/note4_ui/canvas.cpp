@@ -108,47 +108,90 @@ static display::TextAlign baseline_align(Align a) {
 // ---------------------------------------------------------------------------
 // Text
 
+// LETTER-SPACED RUNS are laid out on the glyphs' ink, not on their advances:
+// glyph N+1 starts a fixed gap after the last inked column of glyph N. Small
+// fonts are hinted 1-bit (bpp: 1), which rounds every side bearing on its own,
+// so advance + spacing gave visibly uneven gaps ("DES ZCZ"). Spaces keep their
+// advance. Negative spacing (tightened display numerals) stays on advances:
+// the designed digit spacing is what it tightens. `emit` gets each glyph's x
+// relative to the run start; returns the run width.
+template<typename F> static int ls_run(Font *f, const std::string &s, float ls, F &&emit) {
+  // Ink-to-ink gap: the spacing plus about one pixel of side bearing, which is
+  // what advance + spacing gave on average.
+  const int gap = (int) (ls + 1.0f);
+  int pen = 0, ink_right = 0;
+  float penf = 0;
+  bool inked = false;
+  char buf[8];
+  for (size_t i = 0; i < s.size();) {
+    const size_t start = i;
+    const uint32_t cp = next_cp(s, i);
+    const size_t n = std::min<size_t>(i - start, sizeof(buf) - 1);
+    std::copy(s.begin() + start, s.begin() + start + n, buf);
+    buf[n] = 0;
+    if (ls < 0) {
+      if (cp != ' ')
+        emit((int) std::lround(penf), buf);
+      penf += advance_of(f, cp, buf) + ls;
+      continue;
+    }
+    const font::Glyph *g = f->find_glyph(cp);
+    // Whitespace by code point: a 1-bit font stores a blank bitmap for the
+    // space, so "no width" alone does not catch it.
+    const bool blank = cp == ' ' || cp == 0xA0 || cp == 0x2009 || cp == 0x202F;
+    if (blank || g == nullptr || g->width <= 0) {
+      pen = (inked ? ink_right : pen) + advance_of(f, cp, buf) + (int) std::lround(ls);
+      inked = false;
+      continue;
+    }
+    const int x = inked ? ink_right + gap - g->offset_x : pen;
+    emit(x, buf);
+    ink_right = x + g->offset_x + g->width;
+    inked = true;
+  }
+  if (ls < 0)
+    return (int) std::lround(penf);  // as before: spacing after every glyph (canvas letterSpacing)
+  return inked ? ink_right : pen;
+}
+
 int measure(Font *f, const std::string &s, float ls) {
   if (f == nullptr || s.empty())
     return 0;
+  if (ls != 0)
+    return ls_run(f, s, ls, [](int, const char *) {});
   int w, xo, bl, h;
   f->measure(s.c_str(), &w, &xo, &bl, &h);
-  float total = (float) (w + xo);
-  if (ls != 0) {
-    int n = 0;
-    for (size_t i = 0; i < s.size();) {
-      next_cp(s, i);
-      n++;
-    }
-    total += ls * n;  // canvas letterSpacing: after every glyph
-  }
-  return (int) std::lround(total);
+  return w + xo;
 }
+
+// Glyphs are always ink, whatever colour a skin passes. A tone() text colour
+// (grey labels on a grey card) would be ordered-dithered on a 1-bit refresh
+// like a fill, and small dithered text is unreadable (tiles, measured on the
+// panel). The background is turned into ink too: it is only the blend target
+// of the anti-aliased edge pixels (zero-coverage pixels are not drawn), and a
+// tone there made every edge pixel under 50 % coverage a dithered fill pixel,
+// i.e. stray dots around italic text on a grey band. On a 16-grey refresh ink
+// and tone of the same grey look identical.
+static inline Color glyph_ink(Color c) { return Color(c.r, c.g, c.b, 0); }
 
 void text(Display &d, Font *f, int x, int y, Color c, const std::string &s, Align a, Color bg, float ls) {
   if (f == nullptr || s.empty())
     return;
+  c = glyph_ink(c);
+  bg = glyph_ink(bg);
   if (ls == 0) {
     d.print(x, y, f, c, baseline_align(a), s.c_str(), bg);
     return;
   }
   const int total = measure(f, s, ls);
-  float pos = (float) x;
+  int x0 = x;
   if (a == Align::CENTER)
-    pos = x - total / 2.0f;
+    x0 = x - total / 2;
   else if (a == Align::RIGHT)
-    pos = (float) (x - total);
-  char buf[32];
-  for (size_t i = 0; i < s.size();) {
-    size_t start = i;
-    uint32_t cp = next_cp(s, i);
-    size_t n = std::min<size_t>(i - start, sizeof(buf) - 1);
-    std::copy(s.begin() + start, s.begin() + start + n, buf);
-    buf[n] = 0;
-    if (cp != ' ')
-      d.print((int) std::lround(pos), y, f, c, display::TextAlign::BASELINE_LEFT, buf, bg);
-    pos += advance_of(f, cp, buf) + ls;
-  }
+    x0 = x - total;
+  ls_run(f, s, ls, [&](int gx, const char *glyph) {
+    d.print(x0 + gx, y, f, c, display::TextAlign::BASELINE_LEFT, glyph, bg);
+  });
 }
 
 std::vector<std::string> wrap(Font *f, const std::string &s, int max_w) {
@@ -192,6 +235,8 @@ std::vector<std::string> wrap(Font *f, const std::string &s, int max_w) {
 void fixed_digits(Display &d, Font *f, int cx, int y, Color c, const std::string &s, Color bg) {
   if (f == nullptr)
     return;
+  c = glyph_ink(c);
+  bg = glyph_ink(bg);
   int cw = 0;
   for (char ch = '0'; ch <= '9'; ch++) {
     char b[2] = {ch, 0};

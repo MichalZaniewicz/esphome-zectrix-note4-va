@@ -202,6 +202,10 @@ class Note4UI : public Component {
   // (partial); otherwise the current screen is redrawn with a full refresh.
   void changed(bool live);
   void set_gray_enabled(bool on) { gray_enabled_ = on; }
+  // EXPERIMENT (pairs with zectrix_epd set_partial_after_gray): full refreshes
+  // of screens WITH live regions go grey as well; the live regions keep ticking
+  // as partial refreshes on top.
+  void set_gray_live(bool on) { gray_live_ = on; }
   // On-screen language: "en" (default), "pl", "de", "nl", "fr", "es". False
   // (and the current one kept) for an unknown code. Call before the model is
   // filled (core.yaml on_boot).
@@ -220,6 +224,7 @@ class Note4UI : public Component {
   Screen screen_{Screen::IDLE};
   Model model_;
   bool gray_enabled_{true};
+  bool gray_live_{false};
   bool dirty_full_{false}, dirty_live_{false};
   uint32_t last_request_ms_{0};
 };

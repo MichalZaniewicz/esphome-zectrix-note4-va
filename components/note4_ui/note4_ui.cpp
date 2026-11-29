@@ -168,8 +168,10 @@ void Note4UI::loop() {
   }
   if (full) {
     rects.clear();
-    bool gray = this->gray_enabled_ && this->skin_ != nullptr && this->skin_->gray_allowed(this->screen_) &&
-                this->skin_->live_regions(this->screen_, this->model_).empty();
+    bool gray = this->gray_enabled_ && this->skin_ != nullptr &&
+                ((this->skin_->gray_allowed(this->screen_) &&
+                  this->skin_->live_regions(this->screen_, this->model_).empty()) ||
+                 (this->gray_live_ && this->screen_ == Screen::IDLE));
     if (gray && this->screen_ == Screen::ANSWER && answer_typing(this->model_))
       gray = false;
     mode = gray ? Refresh::FULL_GRAY : Refresh::FULL_MONO;

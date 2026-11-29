@@ -205,10 +205,14 @@ substitutions:
   # feedback at that rate (mic in the left slot, DAC reference in the right).
   # Mic and speaker share one WS line, so it is one rate for both.
   #
-  # So 16000, no decimation. If the speaker turns out silent through this
-  # audio stack (the Box-3 symptom), set 48000: `output_sample_rate` stays
-  # 16000 either way and the announcement pipeline follows this value.
-  audio_bus_rate: '16000'
+  # MEASURED ON THE NOTE 4 (2026-11-29): at 16000 the speaker was never heard
+  # through this audio stack, although playback ran without an error; at 48000
+  # the assistant speaks, the wake beep plays and STT and AEC work. Not proven
+  # to be the cause (the first 48 kHz test was not heard either), but 48000 is
+  # the only rate confirmed working end to end on hardware, so it is the
+  # default. `output_sample_rate` stays 16000 either way (the stack decimates
+  # the mic) and the announcement pipeline follows this value.
+  audio_bus_rate: '48000'
 
   # Wake word tuning, carried over from the Box-3 unchanged. The cutoff is
   # compared against the average probability over the sliding window, NOT the

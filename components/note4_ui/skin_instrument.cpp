@@ -31,6 +31,15 @@ std::string pad2(int v) {
   return b;
 }
 
+// "…" -> "...": in a 9-10 px monospace cell the ellipsis is three touching
+// pixels and reads as an underscore on the panel. Terminal style anyway.
+std::string dots_(std::string s) {
+  static const std::string ELL = "\xE2\x80\xA6";
+  for (size_t p; (p = s.find(ELL)) != std::string::npos;)
+    s.replace(p, ELL.size(), "...");
+  return s;
+}
+
 std::string deg_c(float v) { return std::isnan(v) ? "–" : signed_deg(v) + "C"; }
 std::string num(float v) { return std::isnan(v) ? "–" : signed_int((int) std::lround(v)); }
 
@@ -266,7 +275,7 @@ void InstrumentSkin::now_module_(Display &d, const Model &m) {
     fill_rect(d, x, 202, w, 86, K);
   tag_(d, fit(f_.m9s, upper(now_kind(T, m.now_icon)), tw - 8), tx, 222, true, alarm);
   text(d, f_.m12s, tx, 242, fg, fit(f_.m12s, upper(m.now_title), tw), Align::LEFT, bg);
-  text(d, f_.m12s, tx, 258, fg, fit(f_.m12s, upper(m.now_body), tw), Align::LEFT, bg);
+  text(d, f_.m12s, tx, 258, fg, fit_phrase(f_.m12s, upper(m.now_body), tw), Align::LEFT, bg);
   text(d, f_.m8s, tx, 280, alarm ? WH : grey(110), fit(f_.m8s, upper(m.now_detail), tw), Align::LEFT, bg);
 }
 
@@ -454,7 +463,7 @@ void InstrumentSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   frame_(d, m, hhmm(m.hour, m.minute) + " · " + upper(m.room));
   clear(d, 12, 30, 378, 262);
-  tag_(d, "[PROC] " + upper(T.thinking), 16, 44);
+  tag_(d, "[PROC] " + dots_(upper(T.thinking)), 16, 44);
   const int w = tag_(d, "IN", 16, 72);
   auto q = wrap_lines(f_.m12s, upper(m.question), 368 - w - 8, 2);
   for (size_t i = 0; i < q.size(); i++)
@@ -470,7 +479,7 @@ void InstrumentSkin::think_(Display &d, const Model &m) {
       dotted_hline(d, 16, 384, y + 7, K);
     text(d, f_.m10s, 22, y, fg, "[" + std::to_string(i + 1) + "]", Align::LEFT, bg);
     text(d, f_.m12s, 56, y, fg, upper(T.steps[i]), Align::LEFT, bg);
-    text(d, f_.m10s, 378, y, active ? WH : (done ? K : grey(115)), done ? upper(T.step_done) : active ? upper(T.step_running) : std::string("–"),
+    text(d, f_.m10s, 378, y, active ? WH : (done ? K : grey(115)), done ? upper(T.step_done) : active ? dots_(upper(T.step_running)) : std::string("–"),
          Align::RIGHT, bg);
   }
   text(d, f_.m9, 16, 287, grey(110), "SRC HOME ASSISTANT · ASSIST");

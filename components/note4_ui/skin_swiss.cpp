@@ -132,7 +132,7 @@ void SwissSkin::idle_(Display &d, const Model &m) {
     auto title = wrap_lines(f_.title, m.now_title, alarm ? 102 : 110, 2);
     for (size_t i = 0; i < title.size(); i++)
       text(d, f_.title, x - 1, 220 + (int) i * 26, fg, title[i], Align::LEFT, bg, -0.5f);
-    text(d, f_.i11b, x, 266, fg, fit(f_.i11b, m.now_body, alarm ? 102 : 110), Align::LEFT, bg);
+    text(d, f_.i11b, x, 266, fg, fit_phrase(f_.i11b, m.now_body, alarm ? 102 : 110), Align::LEFT, bg);
     text(d, f_.i10s, x, 283, alarm ? WH : grey(105), fit(f_.i10s, m.now_detail, alarm ? 102 : 110), Align::LEFT, bg);
   }
 
@@ -147,11 +147,11 @@ void SwissSkin::idle_(Display &d, const Model &m) {
   } else {
     text(d, f_.i9b, 266, 190, K, upper(T.tomorrow), Align::LEFT, paper(), 1.2f);
     text(d, f_.card, 265, 224, K, deg(m.fc_hi) + " / " + deg(m.fc_lo), Align::LEFT, paper(), -1);
-    auto lines = wrap_lines(f_.i13s, m.fc_summary, 116, 2);
+    auto lines = wrap_phrase(f_.i13s, m.fc_summary, 116, 2);
     for (size_t i = 0; i < lines.size(); i++)
       text(d, f_.i13s, 266, 244 + (int) i * 17, K, lines[i]);
     if (lines.size() < 2)
-      text(d, f_.i12, 266, 261, grey(105), fit(f_.i12, m.fc_detail, 116));
+      text(d, f_.i12, 266, 261, grey(105), fit_phrase(f_.i12, m.fc_detail, 116));
   }
 }
 
@@ -187,12 +187,23 @@ void SwissSkin::weather_(Display &d, const Model &m) {
   text(d, f_.fc_hi, 8, 118, K, hi, Align::LEFT, paper(), -4);
   text(d, f_.fc_lo, 14 + measure(f_.fc_hi, hi, -4), 118, grey(135), deg(m.fc_lo));
   text(d, f_.h26, 236, 54, K, fit(f_.h26, T.tomorrow, 148, -0.5f), Align::LEFT, paper(), -0.5f);
-  text(d, f_.i12s, 236, 72, grey(105), fit(f_.i12s, cap_first(m.fc_day) + ", " + m.fc_date, 148));
-  text(d, f_.i14b, 236, 100, K, fit(f_.i14b, m.fc_summary, 148));
+  // "Monday, 30 November" rarely fits 148 px in Polish or German: the date
+  // alone then, "Tomorrow" above already says which day.
+  std::string when = cap_first(m.fc_day) + ", " + m.fc_date;
+  if (measure(f_.i12s, when) > 148)
+    when = m.fc_date;
+  text(d, f_.i12s, 236, 72, grey(105), fit(f_.i12s, when, 148));
+  // The summary takes two lines when it needs them, the detail fills the rest.
+  auto sum = wrap_lines(f_.i14b, m.fc_summary, 148, 2);
+  int sy = sum.size() > 1 ? 92 : 100;
+  for (const auto &l : sum) {
+    text(d, f_.i14b, 236, sy, K, l);
+    sy += 16;
+  }
   std::string det = m.fc_detail;
   if (!m.fc_wind.empty())
     det += (det.empty() ? "" : " · ") + lower(T.wind) + " " + m.fc_wind;
-  text(d, f_.i12s, 236, 118, grey(105), fit(f_.i12s, det, 148));
+  text(d, f_.i12s, 236, sy + 2, grey(105), fit_phrase(f_.i12s, det, 148));
   hline(d, 16, 384, 134, K);
 
   // hourly bars: temperature up, rain down

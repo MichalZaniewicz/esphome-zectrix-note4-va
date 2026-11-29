@@ -67,57 +67,57 @@ font:
   - id: swiss_i9b
     file: "gfonts://Inter@700"
     size: 9
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i10b
     file: "gfonts://Inter@700"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i10s
     file: "gfonts://Inter@600"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i11b
     file: "gfonts://Inter@700"
     size: 11
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i11s
     file: "gfonts://Inter@600"
     size: 11
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i12
     file: "gfonts://Inter@400"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i12s
     file: "gfonts://Inter@600"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i12b
     file: "gfonts://Inter@700"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i13s
     file: "gfonts://Inter@600"
     size: 13
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i14b
     file: "gfonts://Inter@700"
     size: 14
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i15s
     file: "gfonts://Inter@600"
     size: 15
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: swiss_i19
     file: "gfonts://Inter@400"

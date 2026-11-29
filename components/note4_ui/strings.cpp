@@ -396,7 +396,7 @@ static Strings make_pl() {
                      "października", "listopada", "grudnia"});
   set(s.month_short, {"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"});
   set(s.condition, {"Bezchmurnie", "Pochmurno", "Uwaga na pogodę", "Mgła", "Grad", "Burza", "Burza z deszczem",
-                    "Częściowe zachmurzenie", "Ulewa", "Deszcz", "Śnieg", "Deszcz ze śniegiem", "Słonecznie",
+                    "Przejaśnienia", "Ulewa", "Deszcz", "Śnieg", "Deszcz ze śniegiem", "Słonecznie",
                     "Wietrznie", "Wietrznie, pochmurno"});
 
   s.next = "Następne";

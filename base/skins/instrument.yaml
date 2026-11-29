@@ -41,37 +41,37 @@ font:
   - id: instrument_m13s
     file: "gfonts://IBM Plex Mono@600"
     size: 13
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m12s
     file: "gfonts://IBM Plex Mono@600"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m10s
     file: "gfonts://IBM Plex Mono@600"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m10
     file: "gfonts://IBM Plex Mono@400"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m9s
     file: "gfonts://IBM Plex Mono@600"
     size: 9
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m9
     file: "gfonts://IBM Plex Mono@500"
     size: 9
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: instrument_m8s
     file: "gfonts://IBM Plex Mono@600"
     size: 8
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   # ---- IBM Plex Sans ----
   - id: instrument_answer

@@ -180,8 +180,9 @@ void TilesSkin::idle_(Display &d, const Model &m) {
     weather_icon(d, m.condition_icon, 316, 58, 40, st);
   }
   text(d, f_.temp, 258, 128, WH, deg(m.temp_now), Align::LEFT, wt, -1);
-  text(d, f_.m13, 378, 126, WH, deg(m.temp_hi) + " / " + deg(m.temp_lo), Align::RIGHT, wt);
-  text(d, f_.m11m, 258, 146, WH, fit(f_.m11m, m.condition, 124), Align::LEFT, wt);
+  if (!std::isnan(m.temp_hi) || !std::isnan(m.temp_lo))  // optional sensors: nothing to show without them
+    text(d, f_.m13, 378, 126, WH, deg(m.temp_hi) + " / " + deg(m.temp_lo), Align::RIGHT, wt);
+  text(d, f_.m11m, 258, 146, WH, fit_phrase(f_.m11m, m.condition, 124), Align::LEFT, wt);
 
   // next
   const Color tt = tone(226), lab = tone(95);
@@ -215,10 +216,10 @@ void TilesSkin::idle_(Display &d, const Model &m) {
     fill_round(d, 266, 164, 124, 126, 18, tt);
     text(d, f_.m11, 278, 186, lab, T.tomorrow, Align::LEFT, tt);
     text(d, f_.next, 277, 220, K, deg(m.fc_hi) + " / " + deg(m.fc_lo), Align::LEFT, tt, -1);
-    auto t = wrap_lines(f_.m12m, m.fc_summary, 100, 2);
+    auto t = wrap_phrase(f_.m12m, m.fc_summary, 100, 2);
     for (size_t i = 0; i < t.size(); i++)
       text(d, f_.m12m, 278, 242 + (int) i * 15, K, t[i], Align::LEFT, tt);
-    text(d, f_.m11m, 278, 276, lab, fit(f_.m11m, m.fc_detail, 100), Align::LEFT, tt);
+    text(d, f_.m11m, 278, 276, lab, fit_phrase(f_.m11m, m.fc_detail, 100), Align::LEFT, tt);
   }
 }
 
@@ -243,9 +244,11 @@ void TilesSkin::now_tile_(Display &d, const Model &m) {
   fill_round(d, x + 94, y + 10, 18, 18, 9, alarm ? WH : K);
   text(d, f_.m12, x + 103, y + 24, alarm ? K : WH, "!", Align::CENTER, alarm ? WH : K);
   now_icon(d, m.now_icon, x + 12, y + 34, fg, bg);
-  text(d, f_.m15, x + 12, y + 94, fg, fit(f_.m15, m.now_title, 100), Align::LEFT, bg);
-  text(d, f_.m12m, x + 12, y + 110, fg, fit(f_.m12m, m.now_body, 100), Align::LEFT, bg);
-  text(d, f_.m10, x + 12, y + 123, alarm ? WH : tone(95), fit(f_.m10, m.now_detail, 100), Align::LEFT, bg);
+  // Baselines 4 px higher than the mockup: the detail line's descenders touched
+  // the bottom edge of the tile on the panel.
+  text(d, f_.m15, x + 12, y + 90, fg, fit(f_.m15, m.now_title, 100), Align::LEFT, bg);
+  text(d, f_.m12m, x + 12, y + 106, fg, fit_phrase(f_.m12m, m.now_body, 100), Align::LEFT, bg);
+  text(d, f_.m10, x + 12, y + 119, alarm ? WH : tone(95), fit(f_.m10, m.now_detail, 100), Align::LEFT, bg);
 }
 
 // ---------------------------------------------------------------------------

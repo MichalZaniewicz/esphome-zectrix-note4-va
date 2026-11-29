@@ -22,6 +22,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 
+#include "esphome/components/network/util.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 
@@ -738,7 +739,10 @@ struct Ssd2683Driver {
     return err;
   }
 
-  esp_err_t RefreshFull4bpp(const uint8_t *framebuffer) {
+  // keep_shadow: EXPERIMENT. Instead of refusing every partial refresh until the
+  // next full 1-bit one, take the thresholded grey frame as the old image, so a
+  // partial window over pure black/white content (a clock on paper) can follow.
+  esp_err_t RefreshFull4bpp(const uint8_t *framebuffer, bool keep_shadow = false) {
     if (!powered || !controller_ready)
       return ESP_ERR_INVALID_STATE;
 
@@ -774,6 +778,17 @@ struct Ssd2683Driver {
     if (err == ESP_OK)
       err = restore_err;
     shadow_valid = false;
+    if (keep_shadow && err == ESP_OK) {
+      for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+          const size_t pixel = static_cast<size_t>(y) * kWidth + x;
+          const uint8_t pair = framebuffer[pixel / 2];
+          const uint8_t level = (pixel & 1U) ? pair & 0x0F : pair >> 4;
+          WritePackedBit(shadow, kBwStride, x, y, level >= 8 ? 1 : 0);
+        }
+      }
+      shadow_valid = true;
+    }
     return err;
   }
 };
@@ -854,6 +869,11 @@ void ZectrixEPD::setup() {
   if (this->lock_ == nullptr) {
     this->mark_failed();
     return;
+  }
+  if (this->screenshot_port_ != 0) {
+    this->shot_frame_ = psram.allocate(k4bppFrameBytes);
+    if (this->shot_frame_ == nullptr)
+      ESP_LOGW(TAG, "No memory for the screenshot frame; screenshots disabled");
   }
 #if CONFIG_FREERTOS_UNICORE
   const BaseType_t core = 0;
@@ -936,10 +956,31 @@ bool ZectrixEPD::map_rect_to_native_(const PartialRect &in, PartialRect &out) co
   return true;
 }
 
+// Ink at or above this grey turns white on a 1-bit refresh. Above the midpoint
+// (8) on purpose: an anti-aliased glyph edge goes black from about a third of
+// coverage instead of a half, so small and grey text stays whole instead of
+// breaking into stray pixels (measured on the panel, 2026-11-29).
+constexpr uint32_t INK_WHITE_MIN = 10;
+
 // 1 byte/pixel draw buffer -> panel 1bpp (MSB first, 1 = white).
-// Tone pixels: 8x8 Bayer dither, grey 0..15 scaled to 0..64. Ink pixels: threshold at 8.
+// Tone pixels: 8x8 Bayer dither, grey 0..15 scaled to 0..64. Ink pixels: threshold at INK_WHITE_MIN.
+//
+// HALO. A tone pixel touching dark ink comes out white, and a dark tone pixel
+// touching light ink comes out black, so text and lines drawn over a raster
+// keep a clean 1 px outline. Without it small text on a dithered fill drowns
+// in the dots (tiles labels, poster footer).
+//
+// LIGHT AND DARK TONES. A sparse raster of a near-white or near-black fill
+// reads as dirt on the panel, not as grey. So a light tone (grey >= TONE_WHITE_MIN)
+// becomes white with a 1 px black outline where it meets the white page, which
+// keeps the card shape; a dark tone (grey <= TONE_BLACK_MAX) becomes solid black.
+// Only the mid greys keep the Bayer raster.
+constexpr uint32_t TONE_WHITE_MIN = 12;
+constexpr uint32_t TONE_BLACK_MAX = 3;
+
 void ZectrixEPD::convert_1bpp_(uint8_t *out) const {
-  const uint8_t *src = this->buffer_;
+  const uint8_t *buf = this->buffer_;
+  const uint8_t *src = buf;
   for (int y = 0; y < PANEL_HEIGHT; y++) {
     const uint8_t *row = BAYER8[y & 7];
     for (int bx = 0; bx < PANEL_WIDTH / 8; bx++) {
@@ -950,10 +991,95 @@ void ZectrixEPD::convert_1bpp_(uint8_t *out) const {
         const uint32_t grey = p & GREY_MASK;
         bool white;
         if (p & TONE_FLAG) {
-          // grey*64/15 > bayer + 0.5  <=>  128*grey > 30*bayer + 15
-          white = 128u * grey > 30u * row[x & 7] + 15u;
+          bool dark_ink = false, light_ink = false;
+          uint32_t tone_max = 0;  // lightest tone neighbour
+          for (int dy = -1; dy <= 1; dy++) {
+            const int ny = y + dy;
+            if (ny < 0 || ny >= PANEL_HEIGHT)
+              continue;
+            for (int dx = -1; dx <= 1; dx++) {
+              const int nx = x + dx;
+              if (nx < 0 || nx >= PANEL_WIDTH || (dx == 0 && dy == 0))
+                continue;
+              const uint8_t q = buf[ny * PANEL_WIDTH + nx];
+              if (q & TONE_FLAG) {
+                tone_max = std::max<uint32_t>(tone_max, q & GREY_MASK);
+                continue;
+              }
+              // Relative to this fill: the anti-aliased edge of light text on a
+              // dark fill has low greys too, and must not count as dark ink
+              // there (it hollowed the glyphs out).
+              const uint32_t qg = q & GREY_MASK;
+              if (qg < INK_WHITE_MIN && qg + 3 <= grey)
+                dark_ink = true;
+              else if (qg >= grey + 3)
+                light_ink = true;
+            }
+          }
+          if (dark_ink) {
+            white = true;
+          } else if (light_ink && grey < TONE_WHITE_MIN) {
+            // Next to light ink: the anti-aliased fringe of light text on a
+            // dark fill. Thresholded, so the glyph edge stays clean.
+            white = grey >= 8;
+          } else if (tone_max >= grey + 3) {
+            // Clearly darker than the fill around it: a thin stroke or an
+            // anti-aliased edge of something drawn over the fill (italic text
+            // whose strokes never reach 50 % coverage). Thresholded like ink
+            // rather than dithered into dots.
+            white = grey >= INK_WHITE_MIN;
+          } else if (grey >= TONE_WHITE_MIN) {
+            // Outline (4-neighbours, so 1 px wide) where the fill meets the white
+            // page, or a darker light fill: two light greys that both turn white
+            // would otherwise merge (a sun behind a cloud).
+            bool edge = false;
+            const int nx[4] = {x - 1, x + 1, x, x};
+            const int ny[4] = {y, y, y - 1, y + 1};
+            for (int k = 0; k < 4 && !edge; k++) {
+              if (nx[k] < 0 || ny[k] < 0 || nx[k] >= PANEL_WIDTH || ny[k] >= PANEL_HEIGHT)
+                continue;
+              const uint8_t q = buf[ny[k] * PANEL_WIDTH + nx[k]];
+              const uint32_t qg = q & GREY_MASK;
+              if (q & TONE_FLAG)
+                edge = qg >= TONE_WHITE_MIN && qg + 1 < grey;
+              else
+                edge = qg >= INK_WHITE_MIN;
+            }
+            white = !edge;
+          } else if (grey <= TONE_BLACK_MAX) {
+            white = false;
+          } else {
+            // grey*64/15 > bayer + 0.5  <=>  128*grey > 30*bayer + 15
+            white = 128u * grey > 30u * row[x & 7] + 15u;
+          }
         } else {
-          white = grey >= 8;
+          white = grey >= INK_WHITE_MIN;
+          // HAIRLINES. A stroke thinner than a pixel never reaches the
+          // threshold and breaks up (thin serif italics). A pixel that is the
+          // darkest across the stroke (horizontally or vertically) is kept
+          // black; the lightest across a light stroke on dark is kept white.
+          if (grey > 2 && grey < 13) {
+            auto px = [&](int xx, int yy) -> uint32_t {
+              if (xx < 0 || yy < 0 || xx >= PANEL_WIDTH || yy >= PANEL_HEIGHT)
+                return grey;
+              return buf[yy * PANEL_WIDTH + xx] & GREY_MASK;
+            };
+            const uint32_t l = px(x - 1, y), r = px(x + 1, y), u = px(x, y - 1), dn = px(x, y + 1);
+            // A ridge across one axis whose other axis has no clearly darker
+            // (lighter) neighbour: a hairline. A pale edge pixel next to the
+            // solid core of a thick stroke is not one, or every glyph would
+            // grow a speckled fringe.
+            const bool dark_ridge =
+                (grey <= l && grey <= r && grey + 2 < std::max(l, r) && std::min(u, dn) + 2 > grey) ||
+                (grey <= u && grey <= dn && grey + 2 < std::max(u, dn) && std::min(l, r) + 2 > grey);
+            const bool light_ridge =
+                (grey >= l && grey >= r && grey > std::min(l, r) + 2 && std::max(u, dn) < grey + 2) ||
+                (grey >= u && grey >= dn && grey > std::min(u, dn) + 2 && std::max(l, r) < grey + 2);
+            if (dark_ridge && grey <= 12)
+              white = false;
+            else if (light_ridge && grey >= 3)
+              white = true;
+          }
         }
         if (white)
           byte |= static_cast<uint8_t>(0x80 >> i);
@@ -1013,12 +1139,117 @@ void ZectrixEPD::update() {
   } else {
     this->convert_1bpp_(this->tx_pending_);
   }
+  if (this->shot_frame_ != nullptr) {
+    std::memcpy(this->shot_frame_, this->tx_pending_,
+                mode == RefreshMode::FULL_GRAY ? k4bppFrameBytes : k1bppFrameBytes);
+    this->shot_mode_ = mode;
+    this->shot_valid_ = true;
+  }
   this->pending_mode_ = mode;
   this->pending_rects_ = std::move(rects);
   this->pending_valid_ = true;
   xSemaphoreGive(this->lock_);
 
   xTaskNotifyGive(this->task_);
+}
+
+// ---------------------------------------------------------------------------
+// Screenshot server: GET /screenshot returns the last frame sent to the panel
+// as a binary PGM (400x300, 8-bit). A 1-bit frame comes back exactly as the
+// panel got it (dither and halo included), a 16-grey frame as its 16 levels.
+
+void ZectrixEPD::loop() {
+  if (this->screenshot_port_ == 0 || this->shot_frame_ == nullptr || this->shot_server_ != nullptr)
+    return;
+  if (!network::is_connected())
+    return;
+  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+  cfg.server_port = this->screenshot_port_;
+  cfg.ctrl_port = static_cast<uint16_t>(32768 + 37);  // clear of the default other httpd servers use
+  cfg.max_uri_handlers = 1;
+  cfg.stack_size = 4096;
+  cfg.lru_purge_enable = true;
+  if (httpd_start(&this->shot_server_, &cfg) != ESP_OK) {
+    ESP_LOGW(TAG, "Screenshot server failed to start on port %u", this->screenshot_port_);
+    this->screenshot_port_ = 0;
+    this->shot_server_ = nullptr;
+    return;
+  }
+  httpd_uri_t uri = {};
+  uri.uri = "/screenshot";
+  uri.method = HTTP_GET;
+  uri.handler = ZectrixEPD::screenshot_handler_;
+  uri.user_ctx = this;
+  httpd_register_uri_handler(this->shot_server_, &uri);
+  ESP_LOGI(TAG, "Screenshot server on port %u: GET /screenshot", this->screenshot_port_);
+}
+
+esp_err_t ZectrixEPD::screenshot_handler_(httpd_req_t *req) {
+  auto *self = static_cast<ZectrixEPD *>(req->user_ctx);
+  RAMAllocator<uint8_t> psram(RAMAllocator<uint8_t>::ALLOC_EXTERNAL);
+  // ?raw: the draw buffer itself, one byte per pixel (grey 0..15, bit 7 = tone).
+  char query[16] = {0};
+  if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK && std::strncmp(query, "raw", 3) == 0) {
+    uint8_t *raw = psram.allocate(PANEL_WIDTH * PANEL_HEIGHT);
+    if (raw == nullptr) {
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no memory");
+      return ESP_FAIL;
+    }
+    xSemaphoreTake(self->lock_, portMAX_DELAY);
+    std::memcpy(raw, self->buffer_, PANEL_WIDTH * PANEL_HEIGHT);
+    xSemaphoreGive(self->lock_);
+    httpd_resp_set_type(req, "application/octet-stream");
+    esp_err_t e = ESP_OK;
+    for (int off = 0; off < PANEL_WIDTH * PANEL_HEIGHT && e == ESP_OK; off += 4000)
+      e = httpd_resp_send_chunk(req, reinterpret_cast<const char *>(raw + off), 4000);
+    httpd_resp_send_chunk(req, nullptr, 0);
+    psram.deallocate(raw, PANEL_WIDTH * PANEL_HEIGHT);
+    return e;
+  }
+  uint8_t *copy = psram.allocate(k4bppFrameBytes);
+  if (copy == nullptr) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no memory");
+    return ESP_FAIL;
+  }
+  xSemaphoreTake(self->lock_, portMAX_DELAY);
+  const bool valid = self->shot_valid_;
+  const RefreshMode mode = self->shot_mode_;
+  if (valid)
+    std::memcpy(copy, self->shot_frame_, mode == RefreshMode::FULL_GRAY ? k4bppFrameBytes : k1bppFrameBytes);
+  xSemaphoreGive(self->lock_);
+  if (!valid) {
+    psram.deallocate(copy, k4bppFrameBytes);
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "nothing drawn yet");
+    return ESP_FAIL;
+  }
+
+  httpd_resp_set_type(req, "image/x-portable-graymap");
+  httpd_resp_set_hdr(req, "X-Refresh-Mode", mode_name(mode));
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  static const char HEADER[] = "P5\n400 300\n255\n";
+  httpd_resp_send_chunk(req, HEADER, sizeof(HEADER) - 1);
+  static uint8_t row[PANEL_WIDTH * 10];  // static: the httpd task stack is 4 kB; one request at a time
+  esp_err_t err = ESP_OK;
+  for (int y0 = 0; y0 < PANEL_HEIGHT && err == ESP_OK; y0 += 10) {
+    for (int dy = 0; dy < 10; dy++) {
+      const int y = y0 + dy;
+      for (int x = 0; x < PANEL_WIDTH; x++) {
+        uint8_t v;
+        if (mode == RefreshMode::FULL_GRAY) {
+          const uint8_t b = copy[(y * PANEL_WIDTH + x) / 2];
+          v = static_cast<uint8_t>(((x & 1) ? (b & 0x0F) : (b >> 4)) * 17);
+        } else {
+          const uint8_t b = copy[y * (PANEL_WIDTH / 8) + x / 8];
+          v = (b & (0x80 >> (x & 7))) ? 255 : 0;
+        }
+        row[dy * PANEL_WIDTH + x] = v;
+      }
+    }
+    err = httpd_resp_send_chunk(req, reinterpret_cast<const char *>(row), sizeof(row));
+  }
+  psram.deallocate(copy, k4bppFrameBytes);
+  httpd_resp_send_chunk(req, nullptr, 0);
+  return err;
 }
 
 void ZectrixEPD::task_entry_(void *arg) { static_cast<ZectrixEPD *>(arg)->task_loop_(); }
@@ -1127,8 +1358,9 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
         }
         break;
       case RefreshMode::FULL_GRAY:
-        err = d->RefreshFull4bpp(frame);
-        this->gray_base_ = true;  // reference: no partial until the next full 1bpp
+        err = d->RefreshFull4bpp(frame, this->partial_after_gray_);
+        // Reference: no partial until the next full 1bpp. The experiment lifts that.
+        this->gray_base_ = !(this->partial_after_gray_ && d->shadow_valid);
         this->partial_count_ = 0;
         break;
       case RefreshMode::PARTIAL:

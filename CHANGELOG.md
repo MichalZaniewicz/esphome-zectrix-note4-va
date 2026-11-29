@@ -2,8 +2,39 @@
 
 ## [Unreleased]
 
-First version. **Untested on hardware**: it validates (`esphome config
-ci/local.yaml`) and nothing more is claimed yet.
+First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
+Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
+"Bring-up" below for what that took.
+
+### Bring-up on the real device (2026-11-29)
+- **Audio bus at 48 kHz by default.** At 16 kHz the speaker was never heard
+  through esp_audio_stack; at 48 kHz the assistant speaks (`audio_bus_rate`).
+- **1-bit rendering rebuilt around the panel** (`zectrix_epd`), checked frame
+  by frame on the device:
+  - ink is thresholded at grey 10 instead of 8, so small and grey text keeps
+    its strokes;
+  - a 1 px halo around ink on a fill, relative to the fill, so text on a
+    raster stays readable and light text on a dark fill is not hollowed out;
+  - light fills become white with a 1 px outline and dark fills solid black;
+    only mid greys keep the Bayer raster, which read as dirt otherwise;
+  - thin strokes over a fill and sub-pixel hairlines (serif italics) are kept
+    whole instead of breaking into dots.
+- **Text is always ink** (`canvas`): glyphs and their anti-aliased edges never
+  go through the raster, whatever colour a skin asks for.
+- **Small fonts (16 px and below) are 1-bit** (`bpp: 1`), so FreeType hints
+  them onto the pixel grid.
+- **Layout**: letter-spaced labels are spaced on the glyphs' ink; sentences
+  that do not fit end at a clause or a sentence instead of a word cut in half;
+  summaries wrap instead of ending in an ellipsis; empty "today" cards and
+  missing high/low sensors no longer leave blank or "-/-" spots.
+- **Screenshot server** (`screenshot_port`, off by default): the frame the
+  panel last got, as a PGM, plus `?raw` for the draw buffer. Every screen was
+  reviewed through it.
+- Polish "partly cloudy" is now "Przejaśnienia" (fits every skin).
+- **Experimental**: `set_partial_after_gray()` / `set_gray_live()` keep
+  partial refreshes going on top of a 16-grey page (off by default; the
+  vendor driver forbids it, the panel accepted it in the first test).
+- The "Now" card blueprint also writes an evening brief about tomorrow.
 
 ### Added
 - **Screen languages** German (`de`), Dutch (`nl`), French (`fr`) and Spanish (`es`), besides English and Polish; also in the blueprints. Written without native speakers; review welcome.

@@ -191,7 +191,7 @@ void PixelSkin::idle_(Display &d, const Model &m) {
   text(d, f_vt_, 16, 106, ink(), fit(f_vt_, m.weekday + ", " + m.date, 270));
   weather_icon(d, m.condition_icon, 296, 28);
   text(d, f_m_, 384, 104, ink(), temp_str(m.temp_now, true), Align::RIGHT);
-  text(d, f_vt_, 384, 124, ink(), fit(f_vt_, lower(first_part(m.condition)), 120), Align::RIGHT);
+  text(d, f_vt_, 384, 124, ink(), fit(f_vt_, lower(first_part(m.condition)), 136), Align::RIGHT);
 
   this->win_(d, 14, 138, 118, 156, upper(T.next));
   if (m.next_time.empty() && m.next_title.empty()) {
@@ -251,7 +251,7 @@ void PixelSkin::now_win_(Display &d, const Model &m) {
     for (size_t i = 0; i < t.size(); i++)
       text(d, f_s_, cx, y + 84 + (int) i * 10, paper(), t[i], Align::CENTER, ink());
     int yb = y + 84 + (int) (t.size() - 1) * 10 + 24;
-    text(d, f_vt_, cx, yb, paper(), fit(f_vt_, m.now_body, 98), Align::CENTER, ink());
+    text(d, f_vt_, cx, yb, paper(), fit_phrase(f_vt_, m.now_body, 98), Align::CENTER, ink());
     if (yb + 20 < y + h - 8)
       text(d, f_vt_, cx, yb + 20, paper(), fit(f_vt_, m.now_detail, 98), Align::CENTER, ink());
     return;
@@ -270,7 +270,7 @@ void PixelSkin::now_win_(Display &d, const Model &m) {
   for (size_t i = 0; i < t.size(); i++)
     text(d, f_vt_, cx, y + 74 + (int) i * 20, ink(), t[i], Align::CENTER);
   int yb = y + 74 + (int) t.size() * 20 + 4;
-  text(d, f_vt_, cx, yb, ink(105), fit(f_vt_, m.now_body, 100), Align::CENTER);
+  text(d, f_vt_, cx, yb, ink(105), fit_phrase(f_vt_, m.now_body, 100), Align::CENTER);
   if (yb + 20 < y + h - 6)
     text(d, f_vt_, cx, yb + 20, ink(105), fit(f_vt_, m.now_detail, 100), Align::CENTER);
 }
