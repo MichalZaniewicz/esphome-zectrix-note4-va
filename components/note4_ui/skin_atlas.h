@@ -45,7 +45,8 @@ class AtlasSkin : public Skin {
   void day_track_(Display &d, const Model &m, int y);
   void weather_(Display &d, const Model &m);
   void listen_(Display &d, const Model &m);
-  void conv_head_(Display &d, const Model &m, bool strip);
+  void steps_strip_(Display &d, const Model &m, bool live);
+  void conv_head_(Display &d, const Model &m, bool live);
   void think_(Display &d, const Model &m);
   void answer_(Display &d, const Model &m);
   void timer_(Display &d, const Model &m);

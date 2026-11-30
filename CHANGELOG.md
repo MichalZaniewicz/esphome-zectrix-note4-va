@@ -30,9 +30,13 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
   answer" lights at the end of the intent too, not only when an LLM streams.
   (Holding the answer until that step had been seen was tried and dropped:
   the reply was heard first, and the page of the day flashed in between.)
-- Atlas: thinking and answer share one head (the question, a rule), so the
-  answer is written into the same page; the three steps stay above it as a
-  line of ticks (a ring marks a step an error answer never finished).
+- Atlas: the three steps live in the top bar of every conversation screen
+  (listening, thinking, answer): a tick for done, a dot for under way, a
+  ring for to come. With an agent that answers in one piece, "answer" gets
+  its tick as the answer appears, so no step needs time of its own to be
+  seen. Thinking and answer share one head (the question, a rule), so the
+  answer is written into the same page; the thinking page says the current
+  step in words instead of the old three-row list.
 
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey

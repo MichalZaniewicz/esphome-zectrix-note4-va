@@ -81,8 +81,8 @@ std::vector<Rect> AtlasSkin::live_regions(Screen s, const Model &m) const {
     }
     case Screen::LISTEN:
       return {{12, 92, 376, 120}, {296, 36, 92, 38}};
-    case Screen::THINK:
-      return {{8, 90, 384, 124}};
+    case Screen::THINK:  // the steps in the top bar, the step in words
+      return {{150, 4, 242, 22}, {8, 162, 384, 26}};
     case Screen::ANSWER: {
       AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
       return typing_rects(L, 12, 376, ANS_Y, ANS_PITCH, 21, 28);
@@ -291,6 +291,7 @@ void AtlasSkin::weather_(Display &d, const Model &m) {
 // LISTENING. Black and white: the word, the seconds, the voice as bars.
 void AtlasSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
+  steps_strip_(d, m, true);
   text(d, f_.big, 16, 64, K, T.listening);
   char b[8];
   snprintf(b, sizeof(b), "%d:%02d", m.listen_seconds / 60, m.listen_seconds % 60);
@@ -310,18 +311,14 @@ void AtlasSkin::listen_(Display &d, const Model &m) {
 }
 
 // THINKING. What was heard, then the three steps; the running one is a black bar.
-// The conversation's head, shared by THINK and ANSWER so the answer reads as
-// written into the same page: the question on top, a rule under it. With
-// `strip`, the three steps sit right of the label as one quiet line - a tick
-// for each one done, a ring for one that never finished (an error answer).
-void AtlasSkin::conv_head_(Display &d, const Model &m, bool strip) {
+// The three steps of a conversation as one quiet line in the top bar, right-
+// aligned, on every conversation screen (listening, thinking, answer), so
+// they are followed in one place that never changes: a tick for a step done,
+// a dot for the one under way, a ring for one to come. The answer (`live`
+// false) has no step under way; an error answer keeps rings where it stopped.
+// Shape, not grey, tells them apart: these screens are 1-bit.
+void AtlasSkin::steps_strip_(Display &d, const Model &m, bool live) {
   const Strings &T = *m.tr;
-  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
-  text(d, f_.body, 16, 42, K,
-       fit_phrase(f_.body, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368));
-  hline(d, 16, 384, 54, K, 2);
-  if (!strip)
-    return;
   int x = 384;
   for (int i = 2; i >= 0; i--) {
     // A tracked 10 px space is too narrow to part words: "HOMEASSISTANT".
@@ -333,6 +330,8 @@ void AtlasSkin::conv_head_(Display &d, const Model &m, bool strip) {
     if (i < m.pipeline_step) {
       thick_line(d, x - 9, 16, x - 6, 19, 1.6f, K);
       thick_line(d, x - 6, 19, x - 1, 12, 1.6f, K);
+    } else if (live && i == m.pipeline_step) {
+      fill_circle(d, x - 5, 16, 3.5f, K);
     } else {
       ring(d, x - 5, 16, 3.5f, 1.2f, K);
     }
@@ -340,32 +339,31 @@ void AtlasSkin::conv_head_(Display &d, const Model &m, bool strip) {
   }
 }
 
+// The head THINK and ANSWER share, so the answer reads as written into the
+// same page: the question on top, a rule under it, the steps beside the label.
+void AtlasSkin::conv_head_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
+  text(d, f_.body, 16, 42, K,
+       fit_phrase(f_.body, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368));
+  hline(d, 16, 384, 54, K, 2);
+  steps_strip_(d, m, live);
+}
+
+// THINK. The steps are in the top bar; the page itself just says what is
+// happening, in words, where the answer will be written.
 void AtlasSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  conv_head_(d, m, false);
-  for (int i = 0; i < 3; i++) {
-    const int y = 116 + i * 40;
-    const bool done = i < m.pipeline_step, active = i == m.pipeline_step;
-    if (active) {
-      fill_round(d, 12, y - 22, 376, 34, 10, K);
-      fill_circle(d, 34, y - 5, 7, WH);
-      text(d, f_.body, 52, y, WH, T.steps[i], Align::LEFT, K);
-    } else if (done) {
-      fill_circle(d, 34, y - 5, 7, K);
-      thick_line(d, 30, y - 5, 33, y - 2, 2, WH);
-      thick_line(d, 33, y - 2, 38, y - 9, 2, WH);
-      text(d, f_.body, 52, y, K, T.steps[i]);
-    } else {
-      ring(d, 34, y - 5, 6.5f, 1.5f, RULE);
-      text(d, f_.body, 52, y, MUTED, T.steps[i]);
-    }
-  }
+  conv_head_(d, m, true);
+  text(d, f_.big, 16, 150, K, T.thinking);
+  const int step = std::max(0, std::min(2, m.pipeline_step));
+  text(d, f_.body, 16, 180, MUTED, std::string(T.steps[step]) + "…");
   keycap(d, f_.small, Sym::DOWN, T.cancel, 384, 288, Align::RIGHT);
 }
 
 // ANSWER. The question small on top, the answer large, key facts below.
 void AtlasSkin::answer_(Display &d, const Model &m) {
-  conv_head_(d, m, true);
+  conv_head_(d, m, false);
   AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
   for (size_t i = 0; i < L.lines.size(); i++)
     text(d, f_.text, ANS_X, ANS_Y + (int) i * ANS_PITCH, K, L.lines[i]);
