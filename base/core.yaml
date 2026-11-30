@@ -295,6 +295,9 @@ substitutions:
   answer_words_per_second: '2.6'
   answer_typing_lead_ms: '1000'
   answer_step_ms: '500'
+  # The THINK screen's last step stays at least this long before the answer
+  # replaces it (a partial refresh takes ~780 ms of that).
+  compose_step_min_ms: '1500'
 
 esphome:
   name: ${name}
@@ -1069,15 +1072,14 @@ voice_assistant:
     - script.execute:
         id: ui_think
         text: !lambda return x;
-  # The LLM has started streaming: the "composing" step. Once per conversation,
-  # and partial - it is one line of the THINK screen.
+  # The "composing" step: lit when the LLM starts streaming, or - for an
+  # agent that answers in one piece and never streams - when the intent ends
+  # and HA starts turning the reply into speech. Once per conversation, and
+  # partial: it is one line of the THINK screen.
   on_intent_progress:
-    - lambda: |-
-        auto &m = id(ui).model();
-        if (id(ui).screen() == note4_ui::Screen::THINK && m.pipeline_step < 2) {
-          m.pipeline_step = 2;
-          id(ui).changed(true);
-        }
+    - script.execute: ui_compose_step
+  on_intent_end:
+    - script.execute: ui_compose_step
   on_tts_start:
     - lambda: |-
         id(tts_chars) = x.length();
@@ -1421,6 +1423,12 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
+  # When the THINK screen's last step ("composing the answer") was lit, so the
+  # answer can wait until that step has actually been seen (ui_answer).
+  - id: compose_step_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
 
 script:
   # --- SCREEN -----------------------------------------------------------------
@@ -1434,6 +1442,9 @@ script:
   - id: ui_listen
     then:
       - script.stop: ui_idle_later
+      # A previous answer still waiting out the compose step must not land on
+      # top of the new conversation.
+      - script.stop: ui_answer
       - script.stop: ui_typing
       - lambda: |-
           auto &m = id(ui).model();
@@ -1463,6 +1474,17 @@ script:
           id(ui).show(note4_ui::Screen::THINK);
       - output.turn_off: led_out
 
+  # "Composing the answer", the THINK screen's third step.
+  - id: ui_compose_step
+    then:
+      - lambda: |-
+          auto &m = id(ui).model();
+          if (id(ui).screen() == note4_ui::Screen::THINK && m.pipeline_step < 2) {
+            m.pipeline_step = 2;
+            id(compose_step_ms) = millis();
+            id(ui).changed(true);
+          }
+
   # The reply text: the answer screen, typed word by word while it is spoken.
   # Counted in words because that is what the skin reveals; the TTS lead puts
   # the start of the typing where the sound starts, not where the text arrived.
@@ -1472,6 +1494,17 @@ script:
       text: string
     then:
       - script.stop: ui_idle_later
+      # LET THE LAST STEP BE SEEN. The reply text often arrives a fraction of
+      # a second after "composing" was lit, while that partial refresh is
+      # still on the panel, and the answer would replace it unseen. Hold the
+      # answer until the step has been up ${compose_step_min_ms} ms. Costs
+      # nothing audible: the speaker needs about as long to start, and the
+      # typing below is timed from the reply, not from this delay.
+      - delay: !lambda |-
+          if (id(ui).screen() != note4_ui::Screen::THINK || id(ui).model().pipeline_step != 2)
+            return 0;
+          const uint32_t el = millis() - id(compose_step_ms);
+          return el >= ${compose_step_min_ms} ? 0 : ${compose_step_min_ms} - el;
       - lambda: |-
           auto &m = id(ui).model();
           m.answer = text;
@@ -1483,7 +1516,7 @@ script:
             in_word = !space;
           }
           id(answer_words) = words;
-          id(answer_started_ms) = millis() + ${answer_typing_lead_ms};
+          id(answer_started_ms) = id(tts_started_ms) + ${answer_typing_lead_ms};
           // A one-word answer has nothing to type.
           m.answer_words_shown = words > 1 ? 0 : -1;
           id(ui).show(note4_ui::Screen::ANSWER);
