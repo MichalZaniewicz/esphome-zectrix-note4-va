@@ -181,15 +181,33 @@ static std::string plain_spaces(const std::string &s) {
   return out;
 }
 
+// Pixels a space needs on top of its own advance. Some faces have 2 px spaces
+// at 11-12 px (Manrope, Barlow): words ran together on the panel ("Język
+// angielski" read as one word). A space is given at least half an "n".
+static int space_extra(Font *f) {
+  int w, xo, bl, h;
+  f->measure(" ", &w, &xo, &bl, &h);
+  const int sp = w + xo;
+  f->measure("n", &w, &xo, &bl, &h);
+  const int want = (w + xo + 1) / 2;
+  return want > sp ? want - sp : 0;
+}
+
+static int raw_width(Font *f, const std::string &s) {
+  int w, xo, bl, h;
+  f->measure(s.c_str(), &w, &xo, &bl, &h);
+  return w + xo;
+}
+
 int measure(Font *f, const std::string &raw, float ls) {
   if (f == nullptr || raw.empty())
     return 0;
   const std::string s = plain_spaces(raw);
   if (ls != 0)
     return ls_run(f, s, ls, [](int, const char *) {});
-  int w, xo, bl, h;
-  f->measure(s.c_str(), &w, &xo, &bl, &h);
-  return w + xo;
+  const int extra = space_extra(f);
+  const int spaces = extra > 0 ? (int) std::count(s.begin(), s.end(), ' ') : 0;
+  return raw_width(f, s) + extra * spaces;
 }
 
 // Glyphs are always ink, whatever colour a skin passes. A tone() text colour
@@ -209,7 +227,25 @@ void text(Display &d, Font *f, int x, int y, Color c, const std::string &raw, Al
   c = glyph_ink(c);
   bg = glyph_ink(bg);
   if (ls == 0) {
-    d.print(x, y, f, c, baseline_align(a), s.c_str(), bg);
+    const int extra = s.find(' ') == std::string::npos ? 0 : space_extra(f);
+    if (extra == 0) {
+      d.print(x, y, f, c, baseline_align(a), s.c_str(), bg);
+      return;
+    }
+    // Word by word, each space widened (space_extra).
+    const int total = measure(f, s), gap = raw_width(f, " ") + extra;
+    int px = a == Align::CENTER ? x - total / 2 : a == Align::RIGHT ? x - total : x;
+    size_t i = 0;
+    while (i <= s.size()) {
+      size_t j = s.find(' ', i);
+      if (j == std::string::npos)
+        j = s.size();
+      const std::string word = s.substr(i, j - i);
+      if (!word.empty())
+        d.print(px, y, f, c, display::TextAlign::BASELINE_LEFT, word.c_str(), bg);
+      px += (word.empty() ? 0 : raw_width(f, word)) + gap;
+      i = j + 1;
+    }
     return;
   }
   const int total = measure(f, s, ls);

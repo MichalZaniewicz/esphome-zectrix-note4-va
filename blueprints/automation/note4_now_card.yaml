@@ -440,7 +440,13 @@ actions:
             {%- else -%}
               {%- set what = a.get('message') or a.get('description') or (a.get('event_type') or '') | replace('_', ' ') -%}
             {%- endif -%}
-            {{ {'level': 1, 'title': state_attr(ev.e, 'friendly_name') or ev.e,
+            {#- The entity's own name, without the device's ("Kacper's school New
+                grade" -> "New grade"): the card's label already says what kind
+                of thing it is, and the long form was cut on every skin. -#}
+            {%- set full = state_attr(ev.e, 'friendly_name') or ev.e -%}
+            {%- set dev = device_attr(device_id(ev.e), 'name_by_user') or device_attr(device_id(ev.e), 'name') if device_id(ev.e) else none -%}
+            {%- set title = full[dev | length:] | trim if dev and full.startswith(dev) and full | length > dev | length else full -%}
+            {{ {'level': 1, 'title': title[:1] | upper ~ title[1:],
                 'body': what,
                 'detail': as_local(as_datetime(states(ev.e), none)).strftime('%H:%M'), 'icon': 'school'} }}
           {%- else -%}
