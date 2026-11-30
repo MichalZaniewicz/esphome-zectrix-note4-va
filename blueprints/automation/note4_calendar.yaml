@@ -106,6 +106,26 @@ actions:
           {%- endfor -%}
         {%- endfor -%}
         {{ ns.l | sort(attribute='s') }}
+      # All-day items for the plan page: first line of the title, each once.
+      # The same item often sits in two calendars with a prefix added
+      # ("Kid: [test] Maths" and "[test] Maths"): a title that contains an
+      # earlier one, or is contained in it, is a duplicate.
+      allday: >-
+        {%- set ns = namespace(l=[]) -%}
+        {%- for cal, data in agenda.items() -%}
+          {%- for e in data.events if 'T' not in e.start -%}
+            {%- set title = (e.summary | default('')).split('\n')[0] | trim -%}
+            {%- set low = title | lower -%}
+            {%- set dup = namespace(v=false) -%}
+            {%- for o in ns.l -%}
+              {%- if (o | lower) in low or low in (o | lower) -%}{%- set dup.v = true -%}{%- endif -%}
+            {%- endfor -%}
+            {%- if title and not dup.v -%}
+              {%- set ns.l = ns.l + [title] -%}
+            {%- endif -%}
+          {%- endfor -%}
+        {%- endfor -%}
+        {{ ns.l }}
       upcoming: "{{ events | selectattr('at', 'gt', now().isoformat()) | list }}"
       next_at: "{{ upcoming[0].at if upcoming else '' }}"
       next_in: >-
@@ -125,3 +145,9 @@ actions:
       next_time: "{{ as_local(as_datetime(next_at)).strftime('%H:%M') if next_at else '' }}"
       next_title: "{{ upcoming[0].title if upcoming else '' }}"
       next_in: "{{ next_in | trim }}"
+
+  # Firmware from before the plan page has no set_allday: carry on without it.
+  - action: "esphome.{{ device_name }}_set_allday"
+    continue_on_error: true
+    data:
+      titles: "{{ allday }}"

@@ -1,0 +1,162 @@
+blueprint:
+  name: Note 4 - the house page
+  description: >-
+    Fills the house page of a Zectrix Note 4 running esphome-zectrix-note4-va:
+    up to eight entities, each a cell with its name and value - room
+    temperatures, a window, the vacuum, power use, anything.
+
+    Values are formatted for a glance: numbers with one decimal and their unit,
+    windows and doors as "open 12 min" / "closed", leaks and smoke as alarms.
+    A cell is drawn inverted when something needs attention: an opening that
+    is open, a leak, smoke or gas, a problem sensor, a vacuum in error.
+
+    The page appears in the UP/DOWN carousel once it has data. Runs when any of
+    the entities changes, every 5 minutes and at start; the device ignores a
+    resend that changes nothing.
+  domain: automation
+  author: Michał Zaniewicz
+  source_url: https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/blueprints/automation/note4_home.yaml
+  homeassistant:
+    min_version: "2025.8.0"
+  input:
+    device_name:
+      name: Device name
+      description: >-
+        The ESPHome `name` of the Note 4 with dashes turned into underscores
+        (`note4-va` becomes `note4_va`).
+      default: note4_va
+      selector:
+        text: {}
+    device_online:
+      name: Note 4 online entity
+      description: >-
+        Optional. Any entity of the Note 4 (its battery sensor, say). When it
+        comes back from `unavailable` - after a restart or an update - the page
+        is sent at once instead of at the next scheduled run.
+      default: []
+      selector:
+        entity:
+          multiple: true
+    entities:
+      name: Entities
+      description: Up to eight, in the order they should appear (left to right, top to bottom).
+      selector:
+        entity:
+          multiple: true
+    labels:
+      name: Labels
+      description: >-
+        Optional, in the same order as the entities. Left empty (or shorter than
+        the list), a temperature or humidity sensor is named after its area
+        ("Living room") and anything else after the entity.
+      default: []
+      selector:
+        text:
+          multiple: true
+    language:
+      name: Language
+      default: en
+      selector:
+        select:
+          options:
+            - label: English
+              value: en
+            - label: Polski
+              value: pl
+            - label: Deutsch
+              value: de
+            - label: Nederlands
+              value: nl
+            - label: Français
+              value: fr
+            - label: Español
+              value: es
+
+mode: queued
+max: 3
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input device_online
+    from: "unavailable"
+  - trigger: state
+    entity_id: !input entities
+  - trigger: time_pattern
+    minutes: "/5"
+  - trigger: homeassistant
+    event: start
+
+variables:
+  device_name: !input device_name
+  ents: !input entities
+  custom_labels: !input labels
+  lang: !input language
+  texts:
+    en: {open: "open", closed: "closed", wet: "leak!", dry: "dry", smoke: "smoke!", clear: "clear", on: "on", off: "off", unavailable: "-", sep: ".",
+         vacuum: {docked: "docked", cleaning: "cleaning", returning: "returning", idle: "idle", paused: "paused", error: "error!"}}
+    pl: {open: "otwarte", closed: "zamknięte", wet: "zalanie!", dry: "sucho", smoke: "dym!", clear: "ok", on: "wł.", off: "wył.", unavailable: "-", sep: ",",
+         vacuum: {docked: "w bazie", cleaning: "sprząta", returning: "wraca", idle: "czeka", paused: "pauza", error: "błąd!"}}
+    de: {open: "offen", closed: "zu", wet: "Wasser!", dry: "trocken", smoke: "Rauch!", clear: "ok", on: "an", off: "aus", unavailable: "-", sep: ",",
+         vacuum: {docked: "in der Station", cleaning: "saugt", returning: "kehrt zurück", idle: "bereit", paused: "Pause", error: "Fehler!"}}
+    nl: {open: "open", closed: "dicht", wet: "lek!", dry: "droog", smoke: "rook!", clear: "ok", on: "aan", off: "uit", unavailable: "-", sep: ",",
+         vacuum: {docked: "in het dock", cleaning: "zuigt", returning: "keert terug", idle: "klaar", paused: "pauze", error: "fout!"}}
+    fr: {open: "ouvert", closed: "fermé", wet: "fuite !", dry: "sec", smoke: "fumée !", clear: "ok", on: "allumé", off: "éteint", unavailable: "-", sep: ",",
+         vacuum: {docked: "à la base", cleaning: "nettoie", returning: "rentre", idle: "prêt", paused: "en pause", error: "erreur !"}}
+    es: {open: "abierto", closed: "cerrado", wet: "¡fuga!", dry: "seco", smoke: "¡humo!", clear: "ok", on: "encendido", off: "apagado", unavailable: "-", sep: ",",
+         vacuum: {docked: "en la base", cleaning: "limpiando", returning: "volviendo", idle: "listo", paused: "en pausa", error: "¡error!"}}
+  rows: >-
+    {%- set t = texts[lang] if lang in texts else texts['en'] -%}
+    {%- set openings = ['window', 'door', 'opening', 'garage_door'] -%}
+    {%- set danger = ['moisture', 'smoke', 'gas', 'carbon_monoxide', 'safety', 'problem'] -%}
+    {%- set ns = namespace(l=[]) -%}
+    {%- for e in ents[:8] -%}
+      {%- set st = states(e) -%}
+      {%- set dc = state_attr(e, 'device_class') -%}
+      {%- if loop.index0 < custom_labels | length and custom_labels[loop.index0] -%}
+        {%- set label = custom_labels[loop.index0] -%}
+      {%- elif dc in ['temperature', 'humidity'] and area_name(e) -%}
+        {%- set label = area_name(e) -%}
+      {%- else -%}
+        {%- set label = state_attr(e, 'friendly_name') or e -%}
+      {%- endif -%}
+      {%- set alert = false -%}
+      {%- if st in ['unavailable', 'unknown'] -%}
+        {%- set value = t.unavailable -%}
+      {%- elif e.startswith('binary_sensor.') -%}
+        {%- if dc in openings -%}
+          {%- if st == 'on' -%}
+            {%- set mins = ((now() - states[e].last_changed).total_seconds() / 60) | int -%}
+            {%- set value = t.open ~ (' ' ~ mins ~ ' min' if mins >= 1 else '') -%}
+            {%- set alert = true -%}
+          {%- else -%}{%- set value = t.closed -%}{%- endif -%}
+        {%- elif dc == 'moisture' -%}
+          {%- set value = t.wet if st == 'on' else t.dry -%}{%- set alert = st == 'on' -%}
+        {%- elif dc in danger -%}
+          {%- set value = t.smoke if st == 'on' and dc == 'smoke' else (t.on if st == 'on' else t.clear) -%}
+          {%- set alert = st == 'on' -%}
+        {%- else -%}
+          {%- set value = t.on if st == 'on' else t.off -%}
+        {%- endif -%}
+      {%- elif st | is_number -%}
+        {%- set unit = state_attr(e, 'unit_of_measurement') or '' -%}
+        {%- set num = st | float -%}
+        {%- set txt = ('%.0f' | format(num)) if num | abs >= 100 or unit in ['%', 'W'] else ('%.1f' | format(num)) -%}
+        {%- set value = txt.replace('.', t.sep) ~ ('°' if unit in ['°C', '°F'] else (' ' ~ unit if unit else '')) -%}
+      {%- elif e.startswith('vacuum.') -%}
+        {%- set value = t.vacuum[st] if st in t.vacuum else st.replace('_', ' ') -%}
+        {%- set alert = st == 'error' -%}
+      {%- else -%}
+        {%- set value = st.replace('_', ' ') -%}
+        {%- set alert = st in ['error', 'problem'] -%}
+      {%- endif -%}
+      {%- set ns.l = ns.l + [{'label': label, 'value': value, 'alert': alert}] -%}
+    {%- endfor -%}
+    {{ ns.l }}
+
+actions:
+  - action: "esphome.{{ device_name }}_set_home"
+    data:
+      labels: "{{ rows | map(attribute='label') | list }}"
+      values: "{{ rows | map(attribute='value') | list }}"
+      alerts: "{{ rows | map(attribute='alert') | list }}"

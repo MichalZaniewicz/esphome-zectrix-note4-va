@@ -319,6 +319,9 @@ static Strings make_en() {
   s.step_running = "Working…";
   s.details = "Details";
   s.more = "More";
+  s.plan_title = "Today's plan";
+  s.home_title = "Home";
+  s.all_day = "All day";
   s.answer_from_ha = "Answer from Home Assistant";
 
   s.nothing_more = "Nothing else";
@@ -436,6 +439,9 @@ static Strings make_pl() {
   s.step_running = "Trwa…";
   s.details = "Szczegóły";
   s.more = "Więcej";
+  s.plan_title = "Plan dnia";
+  s.home_title = "Dom";
+  s.all_day = "Cały dzień";
   s.answer_from_ha = "Odpowiedź z Home Assistant";
 
   s.nothing_more = "Nic więcej";
@@ -554,6 +560,9 @@ static Strings make_de() {
   s.step_running = "Läuft…";
   s.details = "Details";
   s.more = "Mehr";
+  s.plan_title = "Tagesplan";
+  s.home_title = "Zuhause";
+  s.all_day = "Ganztägig";
   s.answer_from_ha = "Antwort von Home Assistant";
 
   s.nothing_more = "Nichts mehr";
@@ -671,6 +680,9 @@ static Strings make_nl() {
   s.step_running = "Bezig…";
   s.details = "Details";
   s.more = "Meer";
+  s.plan_title = "Dagplanning";
+  s.home_title = "Thuis";
+  s.all_day = "Hele dag";
   s.answer_from_ha = "Antwoord van Home Assistant";
 
   s.nothing_more = "Verder niets";
@@ -789,6 +801,9 @@ static Strings make_fr() {
   s.step_running = "En cours…";
   s.details = "Détails";
   s.more = "Plus";
+  s.plan_title = "Programme du jour";
+  s.home_title = "Maison";
+  s.all_day = "Toute la journée";
   s.answer_from_ha = "Réponse de Home Assistant";
 
   s.nothing_more = "Rien d'autre";
@@ -907,6 +922,9 @@ static Strings make_es() {
   s.step_running = "En curso…";
   s.details = "Detalles";
   s.more = "Más";
+  s.plan_title = "Plan del día";
+  s.home_title = "Casa";
+  s.all_day = "Todo el día";
   s.answer_from_ha = "Respuesta de Home Assistant";
 
   s.nothing_more = "Nada más";

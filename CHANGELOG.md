@@ -6,6 +6,23 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### New pages (2026-11-30)
+- **Today's plan** (AGENDA): all-day items as chips, timed events as rows
+  (finished ones grey, the running one marked, a "now" line), in 16 greys.
+- **The house** (HOME): up to eight cells from a new `set_home` action and the
+  `note4_home` blueprint (room temperatures by area, windows as "open 12 min",
+  vacuum states, alarms drawn inverted).
+- **Night clock** (NIGHT): replaces the page of the day between `night_start`
+  and `night_end` ("Night page" switch); a big quiet clock and what tomorrow
+  starts with.
+- UP/DOWN now step through page of the day, plan, forecast, house and timer.
+- The calendar blueprint also sends all-day items (`set_allday`), each once.
+- Every skin gets these pages in a shared design (`pages.cpp`, fonts
+  `page_*`); a skin can draw its own (`Skin::own_page`).
+- **Grey page of the day**: with "16 greys" on, the page of the day is drawn in
+  16 greys and its clock ticks as partial refreshes on top (the vendor driver
+  forbids it; clean on the panel).
+
 ### Bring-up on the real device (2026-11-29)
 - **Audio bus at 48 kHz by default.** At 16 kHz the speaker was never heard
   through esp_audio_stack; at 48 kHz the assistant speaks (`audio_bus_rate`).

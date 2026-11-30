@@ -55,6 +55,9 @@ enum class Screen : uint8_t {
   ANSWER,    // question + answer, typed word by word while TTS plays
   WEATHER,   // tomorrow's forecast card
   TIMER,     // running timer
+  AGENDA,    // today's plan: timed events and all-day items, in full
+  HOME,      // the house at a glance: rows HA sends with set_home
+  NIGHT,     // late hours: big quiet clock, what tomorrow starts with
 };
 
 enum class Refresh : uint8_t { FULL_MONO, FULL_GRAY, PARTIAL };
@@ -87,6 +90,11 @@ struct Model {
   // day timeline + next event
   struct Event { float start_h, end_h; std::string title; };
   std::vector<Event> events;           // today, hours as float (9.5 = 9:30)
+  std::vector<std::string> allday;     // today's all-day items ("Kacper: quiz in Polish")
+
+  // the house (set_home): one row per entity HA picked
+  struct HomeRow { std::string label, value; bool alert; };
+  std::vector<HomeRow> home;
   std::string next_time, next_title, next_in;  // "17:00", "Parcel pickup", "in 2 h 18 min" (all from HA)
 
   // the "Now" card
@@ -178,7 +186,12 @@ class Skin {
   // May this screen use a 16-grey full refresh? Screens with live regions
   // cannot (the driver forbids partial refresh after a grey one).
   virtual bool gray_allowed(Screen s) const;
+  // Does this skin draw AGENDA / HOME / NIGHT itself? Otherwise the shared
+  // pages (pages.cpp) are drawn for them, whatever the skin.
+  virtual bool own_page(Screen s) const { return false; }
 };
+
+struct PageFonts;
 
 class Note4UI : public Component {
  public:
@@ -219,7 +232,12 @@ class Note4UI : public Component {
   // Called from the display lambda.
   void draw(Display &d);
 
+  // Fonts of the shared pages (core.yaml page_*).
+  void set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label);
+
  protected:
+  std::vector<Rect> live_(Screen s) const;
+  PageFonts *page_fonts_{nullptr};
   void request_(Refresh r, const std::vector<Rect> &rects);
   Display *display_{nullptr};
   std::function<void(Refresh, const std::vector<Rect> &)> refresh_;
