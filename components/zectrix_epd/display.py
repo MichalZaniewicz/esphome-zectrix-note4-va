@@ -27,6 +27,7 @@ CONF_BUSY_TIMEOUT = "busy_timeout"
 CONF_GRAY_BUSY_TIMEOUT = "gray_busy_timeout"
 CONF_FULL_REFRESH_EVERY = "full_refresh_every"
 CONF_POWER_OFF_BETWEEN_REFRESHES = "power_off_between_refreshes"
+CONF_SCREENSHOT_PORT = "screenshot_port"
 
 zectrix_epd_ns = cg.esphome_ns.namespace("zectrix_epd")
 ZectrixEPD = zectrix_epd_ns.class_(
@@ -65,6 +66,9 @@ CONFIG_SCHEMA = cv.All(
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_FULL_REFRESH_EVERY, default=30): cv.int_range(min=0),
             cv.Optional(CONF_POWER_OFF_BETWEEN_REFRESHES, default=False): cv.boolean,
+            # Debug aid: serve the last frame sent to the panel as a PGM at
+            # http://<device>:<port>/screenshot. 0 = off.
+            cv.Optional(CONF_SCREENSHOT_PORT, default=0): cv.int_range(min=0, max=65535),
         }
     ).extend(cv.polling_component_schema("never")),
     cv.only_on_esp32,
@@ -98,6 +102,9 @@ async def to_code(config):
     cg.add(
         var.set_power_off_between_refreshes(config[CONF_POWER_OFF_BETWEEN_REFRESHES])
     )
+
+    if config[CONF_SCREENSHOT_PORT]:
+        cg.add(var.set_screenshot_port(config[CONF_SCREENSHOT_PORT]))
 
     if CONF_LAMBDA in config:
         lambda_ = await cg.process_lambda(

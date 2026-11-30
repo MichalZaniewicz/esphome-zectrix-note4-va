@@ -115,11 +115,13 @@ void PaperSkin::idle_(Display &d, const Model &m) {
     weather_icon(d, m.condition_icon, 318, 66, 36, st);
   }
   text(d, f_.temp, 270, 128, K, deg(m.temp_now));
-  sym(d, Sym::UP, 316, 115, 7, K);
-  text(d, f_.l11b, 327, 117, K, deg(m.temp_hi));
-  sym(d, Sym::DOWN, 316, 129, 7, K);
-  text(d, f_.l11b, 327, 131, K, deg(m.temp_lo));
-  text(d, f_.l11, 270, 145, K, fit(f_.l11, m.condition, 384 - 270));
+  if (!std::isnan(m.temp_hi) || !std::isnan(m.temp_lo)) {  // optional sensors: nothing to show without them
+    sym(d, Sym::UP, 316, 115, 7, K);
+    text(d, f_.l11b, 327, 117, K, deg(m.temp_hi));
+    sym(d, Sym::DOWN, 316, 129, 7, K);
+    text(d, f_.l11b, 327, 131, K, deg(m.temp_lo));
+  }
+  text(d, f_.l11, 270, 145, K, fit_phrase(f_.l11, m.condition, 384 - 270));
 
   // day timeline 06-22
   auto X = [](float h) { return (int) std::lround(16 + (h - 6) / 16 * 368); };
@@ -178,8 +180,8 @@ void PaperSkin::idle_(Display &d, const Model &m) {
     text(d, f_.l9b, xs[2] + 10, cy + 16, K, fit(f_.l9b, upper(T.tomorrow) + " · " + upper(weekday_short(T, m.fc_day)), cw - 12, 1.3f),
          Align::LEFT, paper(), 1.3f);
     text(d, f_.card, xs[2] + 10, cy + 46, K, deg(m.fc_hi) + " / " + deg(m.fc_lo));
-    text(d, f_.l13, xs[2] + 10, cy + 63, K, fit(f_.l13, m.fc_summary, cw - 20));
-    text(d, f_.l11i, xs[2] + 10, cy + 77, K, fit(f_.l11i, m.fc_detail, cw - 20));
+    text(d, f_.l13, xs[2] + 10, cy + 63, K, fit_phrase(f_.l13, m.fc_summary, cw - 20));
+    text(d, f_.l11i, xs[2] + 10, cy + 77, K, fit_phrase(f_.l11i, m.fc_detail, cw - 20));
   }
 
   text(d, f_.l10b, 200, 297, K, subst(T.say_wake, m.wake_word), Align::CENTER, paper(), 0.8f);
@@ -210,12 +212,12 @@ void PaperSkin::now_card_(Display &d, const Model &m, int x, int y, int w, int h
   if (title.size() <= 1) {
     if (!title.empty())
       text(d, f_.title, tx, y + 38, fg, title[0], Align::LEFT, bg);
-    text(d, f_.l13, tx, y + 57, fg, fit(f_.l13, m.now_body, tw), Align::LEFT, bg);
+    text(d, f_.l13, tx, y + 57, fg, fit_phrase(f_.l13, m.now_body, tw), Align::LEFT, bg);
     text(d, f_.l11i, tx, y + 73, fg, fit(f_.l11i, m.now_detail, tw), Align::LEFT, bg);
   } else {
     text(d, f_.title, tx, y + 36, fg, title[0], Align::LEFT, bg);
     text(d, f_.title, tx, y + 53, fg, title[1], Align::LEFT, bg);
-    text(d, f_.l13, tx, y + 70, fg, fit(f_.l13, m.now_body, tw), Align::LEFT, bg);
+    text(d, f_.l13, tx, y + 70, fg, fit_phrase(f_.l13, m.now_body, tw), Align::LEFT, bg);
   }
 }
 
@@ -272,7 +274,13 @@ void PaperSkin::weather_(Display &d, const Model &m) {
   std::string hi = deg(m.fc_hi);
   text(d, f_.fc_hi, 110, 90, K, hi);
   text(d, f_.fc_lo, 110 + measure(f_.fc_hi, hi) + 4, 90, K, "/ " + deg(m.fc_lo));
-  std::string sum = m.fc_summary + (m.fc_detail.empty() ? "" : (m.fc_summary.empty() ? "" : ", ") + m.fc_detail);
+  // Mid-sentence, so the detail starts lower case ("Cloudy, rain from 17:00").
+  // When the pair does not fit the line, the summary alone: the chart below
+  // already marks where the rain starts.
+  std::string sum = m.fc_summary.empty() ? m.fc_detail
+                                         : m.fc_summary + (m.fc_detail.empty() ? "" : ", " + lower_first(m.fc_detail));
+  if (!m.fc_summary.empty() && measure(f_.l13, sum) > 272)
+    sum = m.fc_summary;
   text(d, f_.l13, 112, 110, K, fit(f_.l13, sum, 272));
 
   // temperature curve

@@ -77,6 +77,9 @@ struct Strings {
   const char *step_running = "";    // "Working…"
   const char *details = "";         // "Details"
   const char *more = "";            // "More"
+  const char *plan_title = "";      // "Today's plan" (agenda page)
+  const char *home_title = "";      // "Home" (house page)
+  const char *all_day = "";         // "All day"
   const char *answer_from_ha = "";  // "Answer from Home Assistant"
 
   // ---- nothing on the calendar ----

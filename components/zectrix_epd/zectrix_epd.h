@@ -15,6 +15,7 @@
 #include "esphome/components/display/display_buffer.h"
 #include "esphome/core/component.h"
 
+#include "esp_http_server.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -53,6 +54,13 @@ class ZectrixEPD : public display::DisplayBuffer {
   void set_busy_timeout(uint32_t ms) { this->busy_timeout_ms_ = ms; }
   void set_gray_busy_timeout(uint32_t ms) { this->gray_busy_timeout_ms_ = ms; }
   void set_power_off_between_refreshes(bool v) { this->power_off_between_refreshes_ = v; }
+  /// Allow partial refreshes right after a 16-grey one (the reference driver
+  /// forbids it; on the panel it is clean as long as the partial window holds
+  /// only black and white). The grey frame, thresholded, becomes the partial base.
+  void set_partial_after_gray(bool on) { this->partial_after_gray_ = on; }
+  bool partial_after_gray() const { return this->partial_after_gray_; }
+  /// Serve GET http://<device>:<port>/screenshot (PGM, what the panel shows). 0 = off.
+  void set_screenshot_port(uint16_t port) { this->screenshot_port_ = port; }
 
   // ---- Refresh API (callable from lambdas) ----
   /// Mode used by the next update(). Sticky until changed.
@@ -73,6 +81,7 @@ class ZectrixEPD : public display::DisplayBuffer {
 
   // ---- Component / Display ----
   void setup() override;
+  void loop() override;
   void update() override;
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::PROCESSOR; }
@@ -119,11 +128,23 @@ class ZectrixEPD : public display::DisplayBuffer {
   Ssd2683Driver *drv_{nullptr};
   uint8_t *patch_{nullptr};
   bool gray_base_{false};
+  std::atomic<bool> partial_after_gray_{false};
   uint32_t partial_count_{0};
 
   std::atomic<uint32_t> last_full_mono_ms_{0};
   std::atomic<uint32_t> last_full_gray_ms_{0};
   std::atomic<uint32_t> last_partial_ms_{0};
+
+  // Screenshot server (debug aid, off unless screenshot_port is set). panel_ is
+  // what the panel physically shows, one grey level (0..15) per pixel: full
+  // frames replace it, partial windows are patched in. Guarded by lock_.
+  static esp_err_t screenshot_handler_(httpd_req_t *req);
+  uint16_t screenshot_port_{0};
+  httpd_handle_t shot_server_{nullptr};
+  uint8_t *panel_{nullptr};
+  bool last_full_gray_{false};  // refresh task only
+  RefreshMode shot_mode_{RefreshMode::FULL_MONO};
+  bool shot_valid_{false};
 };
 
 }  // namespace esphome::zectrix_epd

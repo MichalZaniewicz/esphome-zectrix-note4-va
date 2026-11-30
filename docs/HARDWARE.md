@@ -104,11 +104,12 @@ esp_audio_stack:
 ```
 
 **Bus rate.** The vendor runs the codec at 16 kHz. The core runs the bus at
-48 kHz and lets the stack decimate the mic to 16 kHz, because on the Box-3 a
-16 kHz bus "initialised fine and played total silence" on the same DAC, and the
-audio stack's own ES8311 example runs 48 kHz. If the speaker is silent, or the
-echo canceller does nothing, set `audio_bus_rate: '16000'` - one substitution,
-the announcement pipeline follows it.
+48 kHz and lets the stack decimate the mic to 16 kHz. Measured on the Note 4:
+at 16 kHz the speaker was never heard through this stack (no error, ES8311
+registers correct, amplifier on), at 48 kHz the assistant speaks, the wake beep
+plays and STT works - the same as the Box-3, where a 16 kHz bus "initialised
+fine and played total silence" on the same DAC. `audio_bus_rate: '16000'` is
+one substitution away for experiments; the announcement pipeline follows it.
 
 ## E-paper: grey versus partial refresh
 

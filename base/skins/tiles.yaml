@@ -50,47 +50,47 @@ font:
   - id: tiles_m15
     file: "gfonts://Manrope@800"
     size: 15
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m14
     file: "gfonts://Manrope@800"
     size: 14
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m14m
     file: "gfonts://Manrope@700"
     size: 14
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m13
     file: "gfonts://Manrope@800"
     size: 13
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m12
     file: "gfonts://Manrope@800"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m12m
     file: "gfonts://Manrope@700"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m11
     file: "gfonts://Manrope@800"
     size: 11
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m11m
     file: "gfonts://Manrope@700"
     size: 11
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: tiles_m10
     file: "gfonts://Manrope@800"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
 
 esphome:

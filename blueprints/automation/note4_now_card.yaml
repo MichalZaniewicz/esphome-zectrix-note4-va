@@ -14,8 +14,9 @@ blueprint:
        entities fired recently (a new school grade, say).
 
     3. **Brief**: nothing urgent, so one sentence about the day. With an AI Task
-       entity and a text helper, the sentence is written by AI every morning;
-       without them a plain default is shown.
+       entity and a text helper, the sentence is written by AI every morning
+       about today and every evening about tomorrow; without them a plain
+       default is shown.
 
     Every section is optional. Runs on any change of the chosen entities, every
     5 minutes and at start; the device ignores a resend that changes nothing.
@@ -37,6 +38,16 @@ blueprint:
           default: note4_va
           selector:
             text: {}
+        device_online:
+          name: Note 4 online entity
+          description: >-
+            Optional. Any entity of the Note 4 (its battery sensor, say). When it
+            comes back from `unavailable` - after a restart or an update - the data
+            is sent at once instead of at the next scheduled run.
+          default: []
+          selector:
+            entity:
+              multiple: true
         language:
           name: Language
           description: Language of the texts this blueprint writes.
@@ -155,6 +166,14 @@ blueprint:
           default: "06:30:00"
           selector:
             time: {}
+        brief_evening_time:
+          name: Write tomorrow's brief at
+          description: >-
+            In the evening the morning sentence is stale; from this time the card
+            sums up tomorrow instead (the first event, frost or rain).
+          default: "19:00:00"
+          selector:
+            time: {}
         brief_calendars:
           name: Calendars the brief may mention
           default: []
@@ -175,6 +194,11 @@ max: 3
 max_exceeded: silent
 
 triggers:
+  # Back to a real state, not unavailable -> unknown (which is not back yet).
+  - trigger: state
+    entity_id: !input device_online
+    from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
   - trigger: state
     entity_id: !input alarm_sensors
   - trigger: state
@@ -194,6 +218,9 @@ triggers:
   - trigger: time
     at: !input brief_time
     id: brief
+  - trigger: time
+    at: !input brief_evening_time
+    id: brief_evening
 
 variables:
   device_name: !input device_name
@@ -236,7 +263,7 @@ variables:
       open_since: "otwarte od {}"
       until: "do {}"
       vacuum: "Odkurzacz utknął"
-      brief_default: "Dziś nic pilnego."
+      brief_default: "Nic pilnego."
     de:
       language_name: German
       smoke: "Rauch!"
@@ -291,14 +318,16 @@ variables:
       brief_default: "Nada urgente hoy."
 
 actions:
-  # Morning: let AI write the day brief and keep it in the helper.
+  # Morning: let AI write the day brief and keep it in the helper. Evening:
+  # the same for tomorrow, so the card is never a stale morning sentence.
   - if:
       - condition: trigger
-        id: brief
+        id: [brief, brief_evening]
       - "{{ ai_task | length > 0 and brief_helper | length > 0 }}"
     then:
       - variables:
           context: []
+          ahead: "{{ 1 if trigger.id == 'brief_evening' else 0 }}"
       - if:
           - "{{ brief_calendars | length > 0 }}"
         then:
@@ -306,8 +335,8 @@ actions:
             target:
               entity_id: "{{ brief_calendars }}"
             data:
-              start_date_time: "{{ today_at('00:00') }}"
-              end_date_time: "{{ today_at('00:00') + timedelta(days=1) }}"
+              start_date_time: "{{ today_at('00:00') + timedelta(days=ahead | int) }}"
+              end_date_time: "{{ today_at('00:00') + timedelta(days=ahead | int + 1) }}"
             response_variable: agenda
           - variables:
               context: >-
@@ -330,9 +359,13 @@ actions:
             response_variable: hourly
           - variables:
               context: >-
+                {%- set day = (now() + timedelta(days=ahead | int)).date() -%}
                 {%- set ns = namespace(l=[]) -%}
-                {%- for f in hourly[brief_weather[0]].forecast[:16] -%}
-                  {%- set ns.l = ns.l + [as_local(as_datetime(f.datetime)).strftime('%H') ~ 'h ' ~ f.condition ~ ' ' ~ f.temperature ~ 'C'] -%}
+                {%- for f in hourly[brief_weather[0]].forecast -%}
+                  {%- set t = as_local(as_datetime(f.datetime)) -%}
+                  {%- if t.date() == day and 6 <= t.hour <= 22 and ns.l | length < 17 -%}
+                    {%- set ns.l = ns.l + [t.strftime('%H') ~ 'h ' ~ f.condition ~ ' ' ~ f.temperature ~ 'C'] -%}
+                  {%- endif -%}
                 {%- endfor -%}
                 {{ context + ['weather: ' ~ ns.l | join(', ')] }}
       - action: ai_task.generate_data
@@ -341,10 +374,13 @@ actions:
           task_name: Note 4 day brief
           instructions: >-
             Write one short, friendly sentence in {{ texts[lang].language_name }} for a
-            kitchen e-paper display that sums up today for the family. At most 90
-            characters, no emoji, no quotes. Mention only what matters: the first or most
-            important event, and rain or cold if relevant. Today is
-            {{ now().strftime('%A %d %B') }}. Facts: {{ context | join('; ') if context else 'none' }}.
+            kitchen e-paper display that sums up {{ 'tomorrow' if ahead | int else 'today' }}
+            for the family{{ ', starting with the word for tomorrow' if ahead | int else '' }}.
+            At most 60 characters (it fills a small card), no emoji, no quotes, and do not
+            start with the name of the day (the card already says when). Mention only what
+            matters: the first or most important event, and rain or cold if relevant. The day is
+            {{ (now() + timedelta(days=ahead | int)).strftime('%A %d %B') }}. Facts:
+            {{ context | join('; ') if context else 'none' }}.
         response_variable: brief
       - action: input_text.set_value
         target:

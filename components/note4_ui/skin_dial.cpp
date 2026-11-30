@@ -122,12 +122,17 @@ void DialSkin::idle_(Display &d, const Model &m) {
   this->now_card_(d, m);
 
   dotted_hline(d, 236, 384, 258, ink());
+  // "07:31" -> "7:31"; and when the words do not fit, just the two times.
+  auto hm = [](const std::string &s) { return s.size() == 5 && s[0] == '0' ? s.substr(1) : s; };
   std::vector<std::string> sun;
   if (!m.fc_sunrise.empty())
-    sun.push_back(std::string(T.sunrise) + " " + m.fc_sunrise);
+    sun.push_back(std::string(T.sunrise) + " " + hm(m.fc_sunrise));
   if (!m.fc_sunset.empty())
-    sun.push_back(std::string(T.sunset) + " " + m.fc_sunset);
-  text(d, f_small_, 236, 282, ink(105), fit(f_small_, join_dot(sun), 148));
+    sun.push_back(std::string(T.sunset) + " " + hm(m.fc_sunset));
+  std::string line = join_dot(sun);
+  if (measure(f_small_, line) > 148 && !m.fc_sunrise.empty() && !m.fc_sunset.empty())
+    line = hm(m.fc_sunrise) + " – " + hm(m.fc_sunset);
+  text(d, f_small_, 236, 282, ink(105), fit(f_small_, line, 148));
 }
 
 // The "Now" card between the dotted rules (236..384, 176..258).
@@ -158,8 +163,11 @@ void DialSkin::now_card_(Display &d, const Model &m) {
   int y = t.size() > 1 ? 216 : 226;
   for (size_t i = 0; i < t.size(); i++)
     text(d, f_title_, tx, y + (int) i * 20, fg, t[i], Align::LEFT, bg);
+  // Body and detail when both fit, else the body alone (fit_phrase).
   std::string sub = join_dot({m.now_body, m.now_detail}, ", ");
-  text(d, f_small_, tx, t.size() > 1 ? 252 : 244, alarm ? paper() : ink(105), fit(f_small_, sub, tw), Align::LEFT, bg);
+  if (measure(f_small_, sub) > tw)
+    sub = fit_phrase(f_small_, m.now_body, tw);
+  text(d, f_small_, tx, t.size() > 1 ? 252 : 244, alarm ? paper() : ink(105), sub, Align::LEFT, bg);
 }
 
 // ------------------------------------------------------------------ LISTEN
@@ -292,10 +300,20 @@ void DialSkin::weather_(Display &d, const Model &m) {
   text(d, f_huge_, (int) cx, (int) cy + 6, ink(), temp_str(m.fc_hi), Align::CENTER);
   text(d, f_label_, (int) cx, (int) cy + 24, ink(115), "min " + temp_str(m.fc_lo), Align::CENTER);
 
-  text(d, f_head_, 272, 58, ink(), fit(f_head_, m.fc_day, 120));
+  // Long weekday names ("poniedziałek", "Donnerstag") do not fit the headline
+  // size in 120 px: step down to the text size instead of cutting the name.
+  Font *head = measure(f_head_, m.fc_day) <= 120 ? f_head_ : f_text_;
+  text(d, head, 272, 58, ink(), fit(head, m.fc_day, 120));
   text(d, f_small_, 272, 76, ink(105), fit(f_small_, lower(T.tomorrow) + ", " + m.fc_date, 120));
-  text(d, f_text_, 272, 108, ink(), fit(f_text_, m.fc_summary, 120));
-  text(d, f_small_, 272, 126, ink(105), fit(f_small_, m.fc_detail, 120));
+  // Two lines for the summary instead of an ellipsis after one word; the
+  // detail moves down by what the summary used and keeps one line.
+  auto sum = wrap_n(f_text_, m.fc_summary, 120, 2);
+  int sy = 104;
+  for (const auto &l : sum) {
+    text(d, f_text_, 272, sy, ink(), l);
+    sy += 18;
+  }
+  text(d, f_small_, 272, sy, ink(105), fit_phrase(f_small_, m.fc_detail, 120));
 
   fill_rect(d, 272, 162, 16, 8, tone(196));
   text(d, f_small_, 296, 170, ink(), fit(f_small_, T.night, 96));

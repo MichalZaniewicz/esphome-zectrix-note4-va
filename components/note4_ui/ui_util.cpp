@@ -54,6 +54,23 @@ std::string first_clause(const std::string &s) {
   return p == std::string::npos ? s : s.substr(0, p);
 }
 
+std::string fit_phrase(Font *f, const std::string &s, int max_w) {
+  if (f == nullptr || measure(f, s) <= max_w)
+    return s;
+  std::string c = first_clause(s);
+  if (c != s && measure(f, c) <= max_w)
+    return c;
+  return fit(f, s, max_w);
+}
+
+std::vector<std::string> wrap_phrase(Font *f, const std::string &s, int max_w, int max_lines) {
+  if (f == nullptr)
+    return {};
+  if ((int) wrap(f, s, max_w).size() <= max_lines)
+    return wrap(f, s, max_w);
+  return wrap_lines(f, first_clause(s), max_w, max_lines);
+}
+
 std::string fit(Font *f, const std::string &s, int max_w, float ls) {
   if (f == nullptr || measure(f, s, ls) <= max_w)
     return s;
@@ -78,7 +95,11 @@ std::vector<std::string> wrap_lines(Font *f, const std::string &s, int max_w, in
   std::vector<std::string> lines = wrap(f, s, max_w);
   if (max_lines > 0 && (int) lines.size() > max_lines) {
     lines.resize(max_lines);
-    lines.back() = fit(f, lines.back() + "…", max_w);
+    // Cut at a sentence end: stop there, no ellipsis ("...wigilijnej." rather
+    // than "...wigilijnej.…").
+    const char e = lines.back().empty() ? 0 : lines.back().back();
+    if (e != '.' && e != '!' && e != '?')
+      lines.back() = fit(f, lines.back() + "…", max_w);
   }
   for (auto &l : lines)
     l = fit(f, l, max_w);  // a single word wider than the box
@@ -244,7 +265,23 @@ float fc_rain_sum(const Model &m) {
 
 bool fc_has_rain(const Model &m) { return fc_rain_max(m) >= 0.05f; }
 
-std::string brief_text(const Model &m) { return m.now_body.empty() ? m.now_title : m.now_body; }
+std::string brief_text(const Model &m) {
+  if (!m.now_body.empty())
+    return m.now_body;
+  if (!m.now_title.empty())
+    return m.now_title;
+  // Nothing from Home Assistant yet (just booted, or no day-brief automation):
+  // say what the device already knows instead of leaving the card empty.
+  const Strings &T = *m.tr;
+  std::string s;
+  if (!m.condition.empty())
+    s = cap_first(m.condition) + (std::isnan(m.temp_now) ? "" : ", " + deg(m.temp_now)) + ". ";
+  if (!m.next_title.empty())
+    s += std::string(T.next) + ": " + (m.next_time.empty() ? "" : m.next_time + " ") + m.next_title;
+  else
+    s += cap_first(T.nothing_planned);
+  return s;
+}
 
 std::string now_kind(const Strings &T, const std::string &icon) { return T.now_kind[now_icon_index(icon)]; }
 

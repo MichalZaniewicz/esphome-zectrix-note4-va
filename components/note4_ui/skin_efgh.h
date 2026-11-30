@@ -11,6 +11,7 @@
 
 #include "note4_ui.h"
 #include "strings.h"
+#include "ui_util.h"
 
 namespace esphome {
 namespace note4_ui {
@@ -58,13 +59,30 @@ inline std::string fit(Font *f, const std::string &s, int max_w) {
   return "…";
 }
 
+// For sentences: whole if it fits, else the part before the first comma
+// ("Bedroom, heating on" -> "Bedroom") if that fits, else fit(). Reads better
+// than a word cut in half.
+inline std::string fit_phrase(Font *f, const std::string &s, int max_w) {
+  if (f == nullptr || measure(f, s) <= max_w)
+    return s;
+  const size_t p = s.find(',');
+  if (p != std::string::npos && measure(f, s.substr(0, p)) <= max_w)
+    return s.substr(0, p);
+  return fit(f, s, max_w);
+}
+
 // Wrap to at most n lines; the last one gets an ellipsis when text is cut.
 inline std::vector<std::string> wrap_n(Font *f, const std::string &s, int max_w, int n) {
   std::vector<std::string> lines = wrap(f, s, max_w);
   if ((int) lines.size() > n && n > 0) {
     lines.resize(n);
-    lines[n - 1] = fit(f, lines[n - 1] + "…", max_w);
+    // Cut at a sentence end: stop there, no ellipsis.
+    const char e = lines[n - 1].empty() ? 0 : lines[n - 1].back();
+    if (e != '.' && e != '!' && e != '?')
+      lines[n - 1] = fit(f, lines[n - 1] + "…", max_w);
   }
+  for (auto &l : lines)
+    l = fit(f, l, max_w);  // a single word wider than the box ("Poniedziałek" in pixel)
   return lines;
 }
 
@@ -253,7 +271,8 @@ inline std::string join_dot(const std::vector<std::string> &parts, const char *s
 // What the "Now" card is about, as a short label.
 inline const char *now_topic(const Strings &T, const std::string &icon) { return T.now_topic[now_icon_index(icon)]; }
 // BRIEF: the sentence lives in now_body, falling back to now_title.
-inline const std::string &brief_text(const Model &m) { return m.now_body.empty() ? m.now_title : m.now_body; }
+// Shared with the other skins (ui_util): never empty, see uu::brief_text.
+inline std::string brief_text(const Model &m) { return uu::brief_text(m); }
 
 // ---------------------------------------------------------------- drawing
 inline void seg(Display &d, float cx, float cy, float a, float r1, float r2, float w, Color c, bool round = false) {

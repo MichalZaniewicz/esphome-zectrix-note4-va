@@ -39,7 +39,7 @@ font:
   - id: poster_val            # values inside the shapes
     file: "gfonts://Archivo Black"
     size: 14
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   # ---- Archivo ----
   - id: poster_body           # answer text
@@ -50,17 +50,17 @@ font:
   - id: poster_bold
     file: "gfonts://Archivo@700"
     size: 13
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: poster_small
     file: "gfonts://Archivo@600"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: poster_label          # spaced capitals
     file: "gfonts://Archivo@700"
     size: 10
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
 
 esphome:

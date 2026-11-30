@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "pages.h"
+
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -49,6 +51,8 @@ bool Skin::gray_allowed(Screen s) const {
     // log), far too long to flash right after a spoken reply. Only the screens
     // you look at for a while get grey.
     case Screen::WEATHER:
+    case Screen::AGENDA:  // static pages you read for a while
+    case Screen::HOME:
       return true;
     default:
       return false;
@@ -159,17 +163,23 @@ void Note4UI::loop() {
   std::vector<Rect> rects;
   Refresh mode = Refresh::FULL_MONO;
   bool full = this->dirty_full_;
+  // Grey page with partial ticks on top: the driver's ghosting guard would
+  // repaint it 1-bit, so the UI renews the grey frame itself.
+  if (!full && this->gray_live_ && (this->screen_ == Screen::IDLE || this->screen_ == Screen::NIGHT) &&
+      this->partials_since_full_ >= GRAY_LIVE_RENEW)
+    full = true;
   if (!full) {
     if (this->skin_ != nullptr)
-      rects = this->skin_->live_regions(this->screen_, this->model_);
+      rects = this->live_(this->screen_);
     // A screen without live regions has nothing to refresh partially.
     if (rects.empty())
       full = true;
   }
   if (full) {
     rects.clear();
-    bool gray = this->gray_enabled_ && this->skin_ != nullptr && this->skin_->gray_allowed(this->screen_) &&
-                this->skin_->live_regions(this->screen_, this->model_).empty();
+    bool gray = this->gray_enabled_ && this->skin_ != nullptr &&
+                ((this->skin_->gray_allowed(this->screen_) && this->live_(this->screen_).empty()) ||
+                 (this->gray_live_ && (this->screen_ == Screen::IDLE || this->screen_ == Screen::NIGHT)));
     if (gray && this->screen_ == Screen::ANSWER && answer_typing(this->model_))
       gray = false;
     mode = gray ? Refresh::FULL_GRAY : Refresh::FULL_MONO;
@@ -195,14 +205,32 @@ void Note4UI::loop() {
 void Note4UI::request_(Refresh r, const std::vector<Rect> &rects) {
   this->dirty_full_ = false;
   this->dirty_live_ = false;
+  this->partials_since_full_ = r == Refresh::PARTIAL ? this->partials_since_full_ + 1 : 0;
   ESP_LOGV(TAG, "Refresh: %s, %u rect(s)", refresh_name(r), (unsigned) rects.size());
   this->refresh_(r, rects);
   uint32_t t = millis();
   this->last_request_ms_ = t != 0 ? t : 1;
 }
 
+std::vector<Rect> Note4UI::live_(Screen s) const {
+  if (page_screen(s) && !(this->skin_ != nullptr && this->skin_->own_page(s)))
+    return pages_live(s, this->model_);
+  return this->skin_ != nullptr ? this->skin_->live_regions(s, this->model_) : std::vector<Rect>{};
+}
+
+void Note4UI::set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label) {
+  if (this->page_fonts_ == nullptr)
+    this->page_fonts_ = new PageFonts();  // NOLINT(cppcoreguidelines-owning-memory): lives as long as the UI
+  *this->page_fonts_ = PageFonts{clock, title, time, body, small, label};
+}
+
 void Note4UI::draw(Display &d) {
   d.fill(paper());
+  if (page_screen(this->screen_) && !(this->skin_ != nullptr && this->skin_->own_page(this->screen_))) {
+    if (this->page_fonts_ != nullptr)
+      pages_draw(d, this->screen_, this->model_, *this->page_fonts_);
+    return;
+  }
   if (this->skin_ != nullptr)
     this->skin_->draw(d, this->screen_, this->model_);
 }

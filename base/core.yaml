@@ -205,10 +205,14 @@ substitutions:
   # feedback at that rate (mic in the left slot, DAC reference in the right).
   # Mic and speaker share one WS line, so it is one rate for both.
   #
-  # So 16000, no decimation. If the speaker turns out silent through this
-  # audio stack (the Box-3 symptom), set 48000: `output_sample_rate` stays
-  # 16000 either way and the announcement pipeline follows this value.
-  audio_bus_rate: '16000'
+  # MEASURED ON THE NOTE 4 (2026-11-29): at 16000 the speaker was never heard
+  # through this audio stack, although playback ran without an error; at 48000
+  # the assistant speaks, the wake beep plays and STT and AEC work. Not proven
+  # to be the cause (the first 48 kHz test was not heard either), but 48000 is
+  # the only rate confirmed working end to end on hardware, so it is the
+  # default. `output_sample_rate` stays 16000 either way (the stack decimates
+  # the mic) and the announcement pipeline follows this value.
+  audio_bus_rate: '48000'
 
   # Wake word tuning, carried over from the Box-3 unchanged. The cutoff is
   # compared against the average probability over the sliding window, NOT the
@@ -280,6 +284,10 @@ substitutions:
   # because the clock lives there and an e-paper left on the forecast looks
   # exactly as alive as one that is.
   weather_return_idle: 5min
+  # The night clock replaces the page of the day between these hours (local
+  # time, whole hours; the "Night page" switch turns it off).
+  night_start: '23'
+  night_end: '6'
   # The answer is typed word by word while it is spoken. The speech rate is a
   # guess at a typical TTS voice (2.6 words/s); the lead covers the gap between the TTS
   # URL arriving and sound coming out, which the Box-3 log put at about 1.5 s
@@ -364,6 +372,8 @@ esphome:
               panel->update();
             });
             id(ui).set_language("${language}");
+            id(ui).set_page_fonts(id(page_clock), id(page_title), id(page_time), id(page_body), id(page_small),
+                                  id(page_label));
             auto &m = id(ui).model();
             m.room = "${room}";
     # Apply the restored mic gain. The template number restores its value and
@@ -390,6 +400,8 @@ esphome:
       then:
         - lambda: |-
             id(ui).set_gray_enabled(id(gray16).state);
+            id(ui).set_gray_live(id(gray16).state);
+            id(epd)->set_partial_after_gray(id(gray16).state);
             id(ui_ready) = true;
             const std::string want = id(skin_select).current_option().str();
             if (!want.empty() && !id(ui).set_skin(want))
@@ -578,10 +590,48 @@ api:
             m.next_time = std::string(next_time);
             m.next_title = std::string(next_title);
             m.next_in = std::string(next_in);
-            if (id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed(false);
+            if (id(ui).screen() == note4_ui::Screen::IDLE || id(ui).screen() == note4_ui::Screen::AGENDA)
+              id(ui).changed(false);
 
-    # idle / weather / timer. For an automation, or for Assist via
-    # a script exposed to it.
+    # Today's all-day items (birthdays, "quiz in Polish", a day off): the chips
+    # on the plan page. The calendar blueprint sends them with set_events.
+    - action: set_allday
+      variables:
+        titles: string[]
+      then:
+        - lambda: |-
+            auto &m = id(ui).model();
+            std::vector<std::string> v;
+            for (const auto &s : titles) v.push_back(std::string(s));
+            if (v == m.allday) return;
+            m.allday = v;
+            if (id(ui).screen() == note4_ui::Screen::AGENDA) id(ui).changed(false);
+
+    # The house page: one row per entity, label and value as HA formats them,
+    # `alerts` true draws the cell inverted (a window open, a leak). The three
+    # lists are read in step, up to the shortest; at most eight rows show.
+    - action: set_home
+      variables:
+        labels: string[]
+        values: string[]
+        alerts: bool[]
+      then:
+        - lambda: |-
+            auto &m = id(ui).model();
+            const size_t n = std::min(labels.size(), std::min(values.size(), alerts.size()));
+            std::vector<note4_ui::Model::HomeRow> rows;
+            for (size_t i = 0; i < n; i++)
+              rows.push_back({std::string(labels[i]), std::string(values[i]), (bool) alerts[i]});
+            bool same = rows.size() == m.home.size();
+            for (size_t i = 0; same && i < rows.size(); i++)
+              same = rows[i].label == m.home[i].label && rows[i].value == m.home[i].value &&
+                     rows[i].alert == m.home[i].alert;
+            if (same) return;
+            m.home = rows;
+            if (id(ui).screen() == note4_ui::Screen::HOME) id(ui).changed(false);
+
+    # idle / agenda / weather / home / night / timer. For an automation, or for
+    # Assist via a script exposed to it.
     - action: show_screen
       variables:
         name: string
@@ -658,6 +708,42 @@ time:
 # display never redraws on a timer (`update_interval: never`): every refresh
 # is one the UI asked for through the handler installed in on_boot.
 ###############################################################################
+
+# Fonts of the shared pages (today's plan, the house, the night clock), drawn
+# for every skin that does not design them itself. 16 px and smaller are 1-bit
+# so FreeType hints them onto the pixel grid; the rest anti-aliases into the
+# 16 greys these pages are refreshed in.
+font:
+  - id: page_clock
+    file: "gfonts://Inter Tight@300"
+    size: 104
+    bpp: 4
+    glyphs: ["0123456789:"]
+  - id: page_title
+    file: "gfonts://Inter Tight@700"
+    size: 24
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: page_time
+    file: "gfonts://Inter Tight@700"
+    size: 20
+    bpp: 4
+    glyphs: ["0123456789:–"]
+  - id: page_body
+    file: "gfonts://Inter@600"
+    size: 16
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: page_small
+    file: "gfonts://Inter@500"
+    size: 13
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: page_label
+    file: "gfonts://Inter@700"
+    size: 11
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
 
 display:
   - platform: zectrix_epd
@@ -1487,8 +1573,11 @@ script:
           if (target == "idle") s = Screen::IDLE;
           else if (target == "weather") s = Screen::WEATHER;
           else if (target == "timer") s = Screen::TIMER;
+          else if (target == "agenda") s = Screen::AGENDA;
+          else if (target == "home") s = Screen::HOME;
+          else if (target == "night") s = Screen::NIGHT;
           else {
-            ESP_LOGW("ui", "Unknown screen \"%s\" (idle, weather, timer)", target.c_str());
+            ESP_LOGW("ui", "Unknown screen \"%s\" (idle, agenda, weather, home, night, timer)", target.c_str());
             return;
           }
           if (s == Screen::TIMER && !id(ui).model().timer_active) {
@@ -1504,7 +1593,9 @@ script:
       - script.stop: ui_idle_later
       - if:
           condition:
-            lambda: return id(ui).screen() == note4_ui::Screen::WEATHER;
+            lambda: |-
+              const auto s = id(ui).screen();
+              return s == note4_ui::Screen::WEATHER || s == note4_ui::Screen::AGENDA || s == note4_ui::Screen::HOME;
           then:
             - script.execute: ui_weather_timeout
 
@@ -1528,17 +1619,26 @@ script:
                 id: ui_go
                 target: !lambda |-
                   using note4_ui::Screen;
-                  std::vector<Screen> ring = {Screen::IDLE, Screen::WEATHER};
+                  // The page of the day, today's plan, tomorrow's forecast, the
+                  // house (once HA sends it) and a running timer. The night
+                  // clock stands in for the page of the day.
+                  std::vector<Screen> ring = {Screen::IDLE, Screen::AGENDA, Screen::WEATHER};
+                  if (!id(ui).model().home.empty()) ring.push_back(Screen::HOME);
                   if (id(ui).model().timer_active) ring.push_back(Screen::TIMER);
                   const int n = ring.size();
-                  const Screen cur = id(ui).screen();
+                  Screen cur = id(ui).screen();
+                  if (cur == Screen::NIGHT) cur = Screen::IDLE;
                   int idx = -1;
                   for (int i = 0; i < n; i++)
                     if (ring[i] == cur) idx = i;
                   const Screen next = idx < 0 ? Screen::IDLE : ring[((idx + dir) % n + n) % n];
-                  if (next == Screen::WEATHER) return std::string("weather");
-                  if (next == Screen::TIMER) return std::string("timer");
-                  return std::string("idle");
+                  switch (next) {
+                    case Screen::AGENDA: return std::string("agenda");
+                    case Screen::WEATHER: return std::string("weather");
+                    case Screen::HOME: return std::string("home");
+                    case Screen::TIMER: return std::string("timer");
+                    default: return std::string("idle");
+                  }
 
   - id: ui_weather_timeout
     mode: restart
@@ -1546,7 +1646,10 @@ script:
       - delay: ${weather_return_idle}
       - if:
           condition:
-            lambda: return id(ui).screen() == note4_ui::Screen::WEATHER;
+            # The pages you step to with UP/DOWN fall back to the page of the day.
+            lambda: |-
+              const auto s = id(ui).screen();
+              return s == note4_ui::Screen::WEATHER || s == note4_ui::Screen::AGENDA || s == note4_ui::Screen::HOME;
           then:
             - lambda: id(ui).show(note4_ui::Screen::IDLE);
 
@@ -1566,7 +1669,17 @@ script:
           m.second = t.second;
           if (t.day_of_week >= 1 && t.day_of_week <= 7) m.weekday = T.weekday[t.day_of_week - 1];
           if (t.month >= 1 && t.month <= 12) m.date = note4_ui::format_date(T, t.day_of_month, t.month);
-          if (!id(ui_ready) || id(ui).screen() != note4_ui::Screen::IDLE) return;
+          if (!id(ui_ready)) return;
+          // NIGHT PAGE: the page of the day turns into the night clock in the
+          // late hours and back in the morning (only from those two screens;
+          // a conversation, the forecast or a timer is never taken over).
+          using note4_ui::Screen;
+          const int sh = ${night_start}, eh = ${night_end};
+          const bool night = id(night_page).state && (sh > eh ? (t.hour >= sh || t.hour < eh) : (t.hour >= sh && t.hour < eh));
+          const Screen cur = id(ui).screen();
+          if (night && cur == Screen::IDLE) { id(ui).show(Screen::NIGHT); return; }
+          if (!night && cur == Screen::NIGHT) { id(ui).show(Screen::IDLE); return; }
+          if (cur != Screen::IDLE && cur != Screen::NIGHT) return;
           id(ui).changed(!new_day);
 
   # Wi-Fi or HA came or went. Rare, and the status marks are not a live
@@ -2125,6 +2238,18 @@ number:
           id(mww_mic_src)->set_gain_factor((uint8_t) x);
 
 switch:
+  # The night clock between night_start and night_end (substitutions).
+  - platform: template
+    id: night_page
+    name: "Night page"
+    icon: mdi:weather-night
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_off:
+      - lambda: |-
+          if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::NIGHT) id(ui).show(note4_ui::Screen::IDLE);
+
   - platform: gpio
     id: speaker_enable
     name: Speaker enable
@@ -2187,13 +2312,19 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     entity_category: config
+    # Also the page of the day: drawn in 16 greys, its clock ticking as partial
+    # refreshes on top (see Note4UI::set_gray_live).
     on_turn_on:
       - lambda: |-
           id(ui).set_gray_enabled(true);
+          id(ui).set_gray_live(true);
+          id(epd)->set_partial_after_gray(true);
           if (id(ui_ready)) id(ui).changed(false);
     on_turn_off:
       - lambda: |-
           id(ui).set_gray_enabled(false);
+          id(ui).set_gray_live(false);
+          id(epd)->set_partial_after_gray(false);
           if (id(ui_ready)) id(ui).changed(false);
 
   # Exposed (not `internal:`) so an HA automation can silence a timer that is

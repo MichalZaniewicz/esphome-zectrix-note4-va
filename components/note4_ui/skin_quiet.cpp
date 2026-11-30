@@ -189,8 +189,21 @@ void QuietSkin::weather_(Display &d, const Model &m) {
   int w = measure(f_huge_, hi);
   text(d, f_italic_, 16 + w, 158, ink(130), lo);
   int sx = std::max(236, 16 + w + measure(f_italic_, lo) + 16);
-  text(d, f_body_, sx, 104, ink(), fit(f_body_, m.fc_summary, 384 - sx));
-  text(d, f_small_, sx, 126, ink(110), fit(f_small_, m.fc_detail, 384 - sx));
+  // Summary wraps (up to three lines, the column is narrow) rather than ending
+  // in an ellipsis, block centred on the old single-line baseline; the detail
+  // follows under it for as long as it stays clear of the chart.
+  auto sum = wrap_n(f_body_, m.fc_summary, 384 - sx, 3);
+  int sy = 104 - 13 * ((int) sum.size() - 1);
+  for (const auto &l : sum) {
+    text(d, f_body_, sx, sy, ink(), l);
+    sy += 26;
+  }
+  for (const auto &l : wrap_n(f_small_, m.fc_detail, 384 - sx, 2)) {
+    if (sy - 4 > 176)
+      break;
+    text(d, f_small_, sx, sy - 4, ink(110), l);
+    sy += 17;
+  }
 
   float tlo, thi;
   fc_temp_range(m, tlo, thi);

@@ -70,8 +70,9 @@ void PosterSkin::idle_(Display &d, const Model &m) {
 
   // weather now
   text(d, f_clock_, 224, 98, ink(), temp_str(m.temp_now));
-  text(d, f_small_, 226, 120, ink(), fit(f_small_, m.condition, 158));
-  text(d, f_small_, 226, 138, ink(110), temp_str(m.temp_hi) + " / " + temp_str(m.temp_lo));
+  text(d, f_small_, 226, 120, ink(), fit_phrase(f_small_, m.condition, 158));
+  if (!std::isnan(m.temp_hi) || !std::isnan(m.temp_lo))  // optional sensors: nothing to show without them
+    text(d, f_small_, 226, 138, ink(110), temp_str(m.temp_hi) + " / " + temp_str(m.temp_lo));
   fill_rect(d, 226, 150, 158, 6, ink());
 
   // next event
@@ -129,8 +130,11 @@ void PosterSkin::now_card_(Display &d, const Model &m) {
   else
     vector_icon(d, m.now_icon, 32, 278, 10, bg);
   text(d, f_bold_, 56, 274, fg, fit(f_bold_, m.now_title, 136), Align::LEFT, bg);
+  // Body and detail when both fit, else the body alone (fit_phrase).
   std::string sub = grade ? m.now_body : join_dot({m.now_body, m.now_detail}, ", ");
-  text(d, f_small_, 56, 289, fg, fit(f_small_, sub, 136), Align::LEFT, bg);
+  if (measure(f_small_, sub) > 136)
+    sub = fit_phrase(f_small_, m.now_body, 136);
+  text(d, f_small_, 56, 289, fg, sub, Align::LEFT, bg);
 }
 
 // ------------------------------------------------------------------ LISTEN
@@ -214,8 +218,10 @@ void PosterSkin::answer_(Display &d, const Model &m) {
       fill_circle(d, cx, cy, 26, ink());
       text(d, f_val_, cx, cy + 5, paper(), v, Align::CENTER, ink());
     } else if (i == 1) {
-      fill_rect(d, cx - 24, cy - 24, 48, 48, tone(170));
-      text(d, f_val_, cx, cy + 5, ink(), v, Align::CENTER, tone(170));
+      // Light grey: on a 1-bit refresh a mid grey under text becomes a dot
+      // raster; a light one turns into a clean outlined square.
+      fill_rect(d, cx - 24, cy - 24, 48, 48, tone(214));
+      text(d, f_val_, cx, cy + 5, ink(), v, Align::CENTER, tone(214));
     } else {
       ring(d, cx, cy, 24.5f, 3, ink());
       text(d, f_val_, cx, cy + 5, ink(), v, Align::CENTER);
@@ -252,8 +258,16 @@ void PosterSkin::weather_(Display &d, const Model &m) {
     for (int i = 0; i < 8; i++)
       seg(d, 322, 64, i * PI_F / 4, 36, 46, 4, ink());
   }
-  text(d, f_bold_, 236, 142, ink(), fit(f_bold_, m.fc_summary, 148));
-  text(d, f_small_, 236, 158, ink(110), fit(f_small_, m.fc_detail, 148));
+  // A summary that needs two lines gets them; the detail then gives way (the
+  // chart below shows the rain anyway) instead of both ending in an ellipsis.
+  auto sum = wrap_n(f_bold_, m.fc_summary, 148, 2);
+  if (sum.size() > 1) {
+    text(d, f_bold_, 236, 138, ink(), sum[0]);
+    text(d, f_bold_, 236, 154, ink(), sum[1]);
+  } else {
+    text(d, f_bold_, 236, 142, ink(), sum.empty() ? std::string() : sum[0]);
+    text(d, f_small_, 236, 158, ink(110), fit_phrase(f_small_, m.fc_detail, 148));
+  }
 
   float lo, hi_t;
   fc_temp_range(m, lo, hi_t);

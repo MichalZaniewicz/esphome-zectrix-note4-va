@@ -12,10 +12,12 @@ namespace esphome {
 namespace note4_ui {
 namespace uu {
 
-// Grey text on white (the mockups' ttext()). Ink is thresholded at grey 8 of
-// 15 on a 1-bit refresh, so lighter greys would vanish: capped at 120, which
-// stays black on 1-bit and reads as mid grey on a 16-grey refresh.
-inline Color grey(uint8_t g) { return ink(g < 120 ? g : 120); }
+// Grey text on white (the mockups' ttext()). On a 1-bit refresh ink is
+// thresholded (zectrix_epd INK_WHITE_MIN), so the lighter the grey, the more
+// of each anti-aliased stroke falls on the white side: at 120 small text broke
+// into fragments on the panel. Capped at 96, which keeps small strokes whole
+// on 1-bit and still reads as a dark grey on a 16-grey refresh.
+inline Color grey(uint8_t g) { return ink(g < 96 ? g : 96); }
 
 // ---- text ----
 // Case mapping covers ASCII, Latin-1 and Latin Extended-A (strings.h).
@@ -29,6 +31,11 @@ std::string ddmm(const std::string &date);               // "17 November" -> "17
 std::string first_clause(const std::string &s);          // "Fog, then sun" -> "Fog"
 // Cut `s` with a trailing ellipsis so it fits in max_w.
 std::string fit(Font *f, const std::string &s, int max_w, float ls = 0);
+// For sentences: whole if it fits, else its first clause ("Cloudy, rain later"
+// -> "Cloudy") if that fits, else fit(). Reads better than a word cut in half.
+std::string fit_phrase(Font *f, const std::string &s, int max_w);
+// wrap() into at most max_lines; when the sentence needs more, the first clause.
+std::vector<std::string> wrap_phrase(Font *f, const std::string &s, int max_w, int max_lines);
 // wrap() limited to max_lines; the last kept line gets an ellipsis if text was cut.
 std::vector<std::string> wrap_lines(Font *f, const std::string &s, int max_w, int max_lines);
 std::vector<std::string> split_words(const std::string &s);

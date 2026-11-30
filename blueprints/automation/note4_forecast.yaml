@@ -14,6 +14,16 @@ blueprint:
   homeassistant:
     min_version: "2024.10.0"
   input:
+    device_online:
+      name: Note 4 online entity
+      description: >-
+        Optional. Any entity of the Note 4 (its battery sensor, say). When it
+        comes back from `unavailable` - after a restart or an update - the data
+        is sent at once instead of at the next scheduled run.
+      default: []
+      selector:
+        entity:
+          multiple: true
     device_name:
       name: Device name
       description: >-
@@ -52,6 +62,11 @@ mode: single
 max_exceeded: silent
 
 triggers:
+  # Back to a real state, not unavailable -> unknown (which is not back yet).
+  - trigger: state
+    entity_id: !input device_online
+    from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
   - trigger: time_pattern
     minutes: "/30"
   - trigger: homeassistant

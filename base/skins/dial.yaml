@@ -13,7 +13,7 @@ font:
   - id: dial_num            # dial numerals, sub-dial values, temperatures on the 24 h dial
     file: "gfonts://Barlow Condensed@700"
     size: 16
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: dial_big            # next event time, timer box, elapsed time
     file: "gfonts://Barlow Condensed@700"
@@ -38,7 +38,7 @@ font:
   - id: dial_label          # spaced capitals
     file: "gfonts://Barlow Condensed@600"
     size: 11
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   # ---- Barlow ----
   - id: dial_body           # answer text
@@ -49,12 +49,12 @@ font:
   - id: dial_text
     file: "gfonts://Barlow@600"
     size: 14
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
   - id: dial_small
     file: "gfonts://Barlow@600"
     size: 12
-    bpp: 4
+    bpp: 1
     glyphsets: [GF_Latin_Core]
 
 esphome:
