@@ -65,26 +65,25 @@ void agenda(Display &d, const Model &m, const PageFonts &f) {
   header(d, f, T.plan_title, cap_first(m.weekday) + ", " + m.date, m.date);
   int y = 52;
 
-  // all-day chips, at most two rows
+  // All-day items as light blocks, each wrapped to at most two lines (school
+  // calendars write long titles); as many as leave room for three event rows.
   if (!m.allday.empty()) {
-    int x = 16, row = 0, shown = 0;
+    const int line_h = 19;
+    size_t shown = 0;
     for (const auto &item : m.allday) {
-      std::string s = fit(f.body, item, 340);
-      const int w = measure(f.body, s) + 20;
-      if (x + w > 384) {
-        if (++row >= 2)
-          break;
-        x = 16;
-        y += 28;
-      }
-      fill_round(d, x, y, w, 24, 12, CHIP);
-      text(d, f.body, x + 10, y + 17, K, s, Align::LEFT, CHIP);
-      x += w + 6;
+      auto lines = wrap_lines(f.body, item, 348, 2);
+      const int h = (int) lines.size() * line_h + 10;
+      if (y + h > 292 - 3 * 30 && shown > 0)
+        break;
+      fill_round(d, 16, y, 368, h, 8, CHIP);
+      for (size_t i = 0; i < lines.size(); i++)
+        text(d, f.body, 26, y + 19 + (int) i * line_h, K, lines[i], Align::LEFT, CHIP);
+      y += h + 6;
       shown++;
     }
-    if (shown < (int) m.allday.size())
-      text(d, f.small, 384, y + 17, MUTED, "+" + std::to_string(m.allday.size() - shown), Align::RIGHT);
-    y += 34;
+    if (shown < m.allday.size())
+      text(d, f.small, 384, y + 8, MUTED, "+" + std::to_string(m.allday.size() - shown), Align::RIGHT);
+    y += 6;
   }
 
   if (m.events.empty()) {
