@@ -3,6 +3,7 @@
 #pragma once
 
 #include "note4_ui.h"
+#include "ui_util.h"
 
 namespace esphome {
 namespace note4_ui {
@@ -14,7 +15,8 @@ struct SwissFonts {
   Font *title{nullptr};     // 800 28, "Now" title
   Font *card{nullptr};      // 800 34, timer card / tomorrow numbers
   Font *question{nullptr};  // 700 21
-  Font *fact{nullptr};      // 800 30, answer key facts
+  Font *fact{nullptr};      // 800 30, answer key facts, an answer of a sentence
+  Font *say_xl{nullptr};    // 800 46, an answer of a word or two
   Font *fc_hi{nullptr};     // 800 104
   Font *fc_lo{nullptr};     // 700 38
   Font *h26{nullptr};       // 800 26, "Tomorrow", timer name, wake word
@@ -31,7 +33,8 @@ struct SwissFonts {
   Font *i12b{nullptr};   // 700 12, hints, values
   Font *i13s{nullptr};   // 600 13
   Font *i14b{nullptr};   // 700 14
-  Font *i15s{nullptr};   // 600 15
+  Font *i15s{nullptr};   // 600 15, a long answer
+  Font *say_m{nullptr};  // 500 24, an answer of a few sentences
   Font *i19{nullptr};    // 400 19, answer text
 };
 
@@ -43,8 +46,11 @@ class SwissSkin : public Skin {
   std::vector<Rect> live_regions(Screen s, const Model &m) const override;
 
  protected:
-  int answer_lines_(const Model &m) const;
-  void status_(Display &d, const Model &m, const std::string &left);
+  // steps: -1 the connection and battery; 0 / 1 the conversation steps in
+  // their place (1 = a step is under way).
+  void status_(Display &d, const Model &m, const std::string &left, int steps = -1);
+  void conv_head_(Display &d, const Model &m, bool live);
+  uu::AnswerType answer_type_(const Model &m) const;
   void idle_(Display &d, const Model &m);
   void answer_(Display &d, const Model &m);
   void weather_(Display &d, const Model &m);

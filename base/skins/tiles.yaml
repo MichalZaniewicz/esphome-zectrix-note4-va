@@ -4,12 +4,18 @@
 # Text fonts: GF_Latin_Core, which covers every on-screen language (en, pl,
 # de, nl, fr, es) and has ” ° · … – „ « ».
 # Big numerals carry only the glyphs they show.
+#
+# The clock and the numbers on the light tiles are 1-bit fonts. The page of
+# the day is 16 greys with the clock ticking as partial 1-bit refreshes on
+# top: a partial left the anti-aliased edge of a 4-bit digit half grey, half
+# redrawn black, and a 1-bit conversion of a light tile outlined each edge
+# pixel (specks around "20:30"). A 1-bit glyph is the same in every refresh.
 
 font:
   - id: tiles_clock
     file: "gfonts://Manrope@800"
     size: 72
-    bpp: 4
+    bpp: 1
     glyphs: ["0123456789:"]
   - id: tiles_temp
     file: "gfonts://Manrope@800"
@@ -19,7 +25,7 @@ font:
   - id: tiles_next
     file: "gfonts://Manrope@800"
     size: 28
-    bpp: 4
+    bpp: 1
     glyphs: ["0123456789:°/ -–"]
   - id: tiles_card
     file: "gfonts://Manrope@800"
@@ -45,6 +51,18 @@ font:
   - id: tiles_answer
     file: "gfonts://Manrope@600"
     size: 18
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (TilesSkin::answer_type_): a word or two,
+  # a sentence. Longer replies use tiles_answer, then tiles_m14m.
+  - id: tiles_say_xl
+    file: "gfonts://Manrope@700"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: tiles_say_l
+    file: "gfonts://Manrope@700"
+    size: 30
     bpp: 4
     glyphsets: [GF_Latin_Core]
   - id: tiles_m15
@@ -109,6 +127,8 @@ esphome:
             f.fc_hi = id(tiles_fc_hi);
             f.fc_lo = id(tiles_fc_lo);
             f.answer = id(tiles_answer);
+            f.say_xl = id(tiles_say_xl);
+            f.say_l = id(tiles_say_l);
             f.m15 = id(tiles_m15);
             f.m14 = id(tiles_m14);
             f.m14m = id(tiles_m14m);

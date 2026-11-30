@@ -6,7 +6,7 @@
 # Text fonts: GF_Latin_Core, which covers every on-screen language (en, pl,
 # de, nl, fr, es) and has ” ° · … – — „ « ».
 # Big numerals carry only the glyphs they show.
-# Rough flash for all fonts below: ~105 KB.
+# Rough flash for all fonts below: ~270 KB (the two answer sizes ~160 KB).
 
 font:
   # ---- Archivo Black: numerals ----
@@ -34,6 +34,18 @@ font:
   - id: poster_head           # question, next event time, headlines
     file: "gfonts://Archivo Black"
     size: 22
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (PosterSkin::answer_type_): a word or two
+  # as a headline, a sentence a size down; longer replies use head and body.
+  - id: poster_say_xl
+    file: "gfonts://Archivo Black"
+    size: 44
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: poster_say_l
+    file: "gfonts://Archivo Black"
+    size: 30
     bpp: 4
     glyphsets: [GF_Latin_Core]
   - id: poster_val            # values inside the shapes
@@ -73,4 +85,4 @@ esphome:
             id(ui).add_skin(new note4_ui::PosterSkin(
                 id(poster_clock), id(poster_huge), id(poster_timer), id(poster_num),
                 id(poster_head), id(poster_val), id(poster_body), id(poster_bold),
-                id(poster_small), id(poster_label)));
+                id(poster_small), id(poster_label), id(poster_say_xl), id(poster_say_l)));

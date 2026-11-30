@@ -6,7 +6,7 @@
 # Text fonts: GF_Latin_Core, which covers every on-screen language (en, pl,
 # de, nl, fr, es) and has ” ° · … – — „ « ».
 # The huge numerals carry only the glyphs they show.
-# Rough flash for all fonts below: ~82 KB.
+# Rough flash for all fonts below: ~200 KB (the two answer sizes ~120 KB).
 
 font:
   - id: quiet_huge            # clock ("00:00" = 320 px), timer, tomorrow's high
@@ -24,7 +24,19 @@ font:
     size: 26
     bpp: 4
     glyphsets: [GF_Latin_Core]
-  - id: quiet_small           # grey whispers
+  # The answer, sized to its length (QuietSkin::answer_type_): 46 for a word
+  # or two, quiet_body (28) for a sentence or a few, 22 for a paragraph.
+  - id: quiet_say_xl          # answer: a word or two; "Thinking…"
+    file: "gfonts://Instrument Serif"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: quiet_say_s           # answer: a paragraph
+    file: "gfonts://Instrument Serif"
+    size: 22
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: quiet_small           # whispers; a very long answer
     file: "gfonts://Instrument Sans@500"
     size: 13
     bpp: 1
@@ -44,4 +56,4 @@ esphome:
         - lambda: |-
             id(ui).add_skin(new note4_ui::QuietSkin(
                 id(quiet_huge), id(quiet_body), id(quiet_italic), id(quiet_small),
-                id(quiet_tiny)));
+                id(quiet_tiny), id(quiet_say_xl), id(quiet_say_s)));

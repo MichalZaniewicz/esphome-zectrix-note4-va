@@ -41,9 +41,22 @@ const BM BM_SMOKE = {"000110000", "001000000", "000100000", "000010000", "000100
                      "011111110", "111111111", "111111111", "011111110"};
 const BM BM_CLOCK = {"001111100", "010010010", "100010001", "100010001", "100011101",
                      "100000001", "100000001", "010000010", "001111100"};
-const BM BM_BOX = {"1111111", "1000001", "1000001", "1000001", "1000001", "1000001", "1111111"};
-const BM BM_BOX_OK = {"1111111", "1000001", "1000011", "1010101", "1001001", "1000001", "1111111"};
-const BM BM_PLAY = {"1000000", "1100000", "1110000", "1111000", "1110000", "1100000", "1000000"};
+const BM BM_HOURGLASS = {"111111111", "010000010", "010000010", "001000100", "000101000", "000010000",
+                         "000101000", "001010100", "010111010", "011111110", "111111111"};
+
+// Text inside a 118 px window: 9 px in from the outer frame, 100 px wide
+// (ten VT323 characters, so "u rodziców" is not cut).
+const int WIN_PAD = 9, WIN_TEXT_W = 100;
+
+// The answer window's text column and the conversation steps in the black
+// title bar: Press Start 2P 8 caps sit on rows 6..12 under baseline 14.
+const int ANS_X = 26, ANS_W = 344;
+const int BAR_Y = 14, BAR_CY = 9;
+
+// Left edge of uu::steps_strip at the right margin, for the THINK live rect.
+int strip_left(Font *f, const Model &m) {
+  return 392 - uu::steps_strip_width(f, m);
+}
 
 const BM &now_bitmap(const std::string &icon) {
   if (icon == "window")
@@ -127,18 +140,17 @@ std::vector<Rect> PixelSkin::live_regions(Screen s, const Model &m) const {
     case Screen::IDLE: {
       std::vector<Rect> r{{10, 24, 256, 62}};
       if (m.timer_active)
-        r.push_back({266, 138, 120, 156});
+        r.push_back({276, 160, 106, 70});  // minutes and bar, once a minute
       return r;
     }
-    case Screen::LISTEN:
-      return {{300, 0, 100, 20}, {14, 40, 372, 134}};
-    case Screen::THINK:
-      return {{20, 126, 360, 112}};
-    case Screen::ANSWER: {
-      AnswerLayout a = layout_answer(f_vt_, m.answer, 344, this->answer_lines_(m), m.answer_words_shown);
-      int asc = f_vt_->get_baseline();
-      return typing_regions(a, 18, 364, 110, 24, asc + 1, f_vt_->get_height() - asc);
+    case Screen::LISTEN:  // the REC counter in the title bar, the level bars
+      return {{6, 4, 76, 12}, {14, 40, 372, 134}};
+    case Screen::THINK: {  // the step (1 -> 2): the strip's marks, the step in words
+      const int sx = strip_left(f_s_, m) - 2;
+      return {{sx, 2, 394 - sx, 16}, {22, 130, 356, 30}};
     }
+    case Screen::ANSWER:
+      return uu::answer_rects(this->answer_type_(m), m, ANS_X, ANS_W);
     case Screen::TIMER:
       return {{50, 70, 300, 68}, {60, 154, 320, 32}};
     default:
@@ -146,14 +158,48 @@ std::vector<Rect> PixelSkin::live_regions(Screen s, const Model &m) const {
   }
 }
 
-int PixelSkin::answer_lines_(const Model &m) const { return m.facts.empty() ? 8 : 6; }
+// The answer's type follows its length, every size on the fonts' pixel grid:
+// Press Start 2P at 4x and 3x for a word or a sentence (a game's dialogue
+// box), 2x for a few sentences, VT323 for a paragraph. The first cap top sits
+// ~16 px under the window's top edge (y 98) at every size; the lines stop
+// above the window's inner frame (y 243 over the facts, 287 without).
+// Sizes are nominal for the cursor block: a Press Start 2P capital is 7/8 of
+// the font size, a VT323 one 14 px at 25.
+uu::AnswerType PixelSkin::answer_type_(const Model &m) const {
+  const bool facts = !m.facts.empty();
+  const uu::AnswerType types[] = {
+      {f_l_, 37, 130, 40, 3},
+      {f_say_, 28, 122, 32, facts ? 4 : 6},
+      {f_m_, 19, 114, 22, facts ? 6 : 8},
+      {f_vt_, 20, 112, 24, facts ? 6 : 8},
+  };
+  return uu::pick_answer_type(m, types, 4, ANS_W);
+}
 
 void PixelSkin::titlebar_(Display &d, const std::string &l, const std::string &r) {
   fill_rect(d, 0, 0, W, 20, ink());
   int rw = r.empty() ? 0 : measure(f_s_, r) + 16;
-  text(d, f_s_, 8, 14, paper(), fit(f_s_, l, 384 - rw), Align::LEFT, ink());
+  text(d, f_s_, 8, BAR_Y, paper(), fit(f_s_, l, 384 - rw), Align::LEFT, ink());
   if (!r.empty())
-    text(d, f_s_, 392, 14, paper(), r, Align::RIGHT, ink());
+    text(d, f_s_, 392, BAR_Y, paper(), r, Align::RIGHT, ink());
+}
+
+// The title bar of LISTEN, THINK and ANSWER: the conversation steps on the
+// right like a game's HUD; the caller puts the time or the REC counter left.
+void PixelSkin::conv_bar_(Display &d, const Model &m, bool live) {
+  fill_rect(d, 0, 0, W, 20, ink());
+  uu::steps_strip(d, f_s_, m, 392, BAR_Y, BAR_CY, live, paper(), ink());
+}
+
+// The head THINK and ANSWER share, so the answer is written into the window
+// that was thinking: the question as a prompt line, then the answer window.
+void PixelSkin::conv_head_(Display &d, const Model &m, int wh) {
+  const Strings &T = *m.tr;
+  text(d, f_s_, 8, BAR_Y, paper(), hhmm(m.hour, m.minute), Align::LEFT, ink());
+  this->win_(d, 14, 28, 372, 42, upper(T.question));
+  const std::string q = m.question.empty() ? std::string("…") : m.question;
+  text(d, f_vt_, ANS_X, 56, ink(), fit_phrase(f_vt_, "> " + q, ANS_W));
+  this->win_(d, 14, 80, 372, wh, upper(T.answer));
 }
 
 // White window with a double frame and an optional title cut into the top edge.
@@ -194,23 +240,29 @@ void PixelSkin::idle_(Display &d, const Model &m) {
   text(d, f_vt_, 384, 124, ink(), fit(f_vt_, lower(first_part(m.condition)), 136), Align::RIGHT);
 
   this->win_(d, 14, 138, 118, 156, upper(T.next));
+  const int nx = 14 + WIN_PAD;
   if (m.next_time.empty() && m.next_title.empty()) {
-    auto l = wrap_n(f_vt_, lower(T.nothing_more_today), 100, 3);
+    auto l = wrap_n(f_vt_, lower(T.nothing_more_today), WIN_TEXT_W, 3);
     for (size_t i = 0; i < l.size(); i++)
-      text(d, f_vt_, 26, 180 + (int) i * 20, ink(), fit(f_vt_, l[i], 100));
+      text(d, f_vt_, nx, 180 + (int) i * 20, ink(), l[i]);
   } else {
-    text(d, f_m_, 26, 176, ink(), fit(f_m_, m.next_time, 96));
-    auto l = wrap_n(f_vt_, m.next_title, 96, 3);
+    text(d, f_m_, nx, 176, ink(), fit(f_m_, m.next_time, WIN_TEXT_W));
+    auto l = wrap_n(f_vt_, m.next_title, WIN_TEXT_W, 3);
     for (size_t i = 0; i < l.size(); i++)
-      text(d, f_vt_, 26, 204 + (int) i * 20, ink(), l[i]);
-    text(d, f_vt_, 26, 276, ink(105), fit(f_vt_, m.next_in, 96));
+      text(d, f_vt_, nx, 204 + (int) i * 20, ink(), l[i]);
+    // Black: the skin is 1 bpp, and grey VT323 read as faint on the panel.
+    text(d, f_vt_, nx, 276, ink(), fit(f_vt_, m.next_in, WIN_TEXT_W));
   }
 
   this->now_win_(d, m);
 
   if (m.timer_active) {
+    // Whole minutes: the page is refreshed once a minute for a timer; the
+    // seconds are on the timer screen.
     this->win_(d, 266, 138, 120, 156, upper(T.timer));
-    text(d, f_m_, 278, 180, ink(), mmss(m.timer_remaining));
+    const std::string left = uu::timer_minutes(m);
+    Font *lf = measure(f_m_, left) <= 100 ? f_m_ : f_vt_;
+    text(d, lf, 278, 180, ink(), left);
     text(d, f_s_, 278, 200, ink(), fit(f_s_, upper(m.timer_name), 100));
     int on = (int) ceilf(timer_frac(m) * 10 - 0.001f);
     for (int i = 0; i < 10; i++) {
@@ -258,30 +310,42 @@ void PixelSkin::now_win_(Display &d, const Model &m) {
   }
   if (m.now_level == NowLevel::BRIEF) {
     this->win_(d, x, y, w, h, upper(T.today));
-    auto l = wrap_n(f_vt_, brief_text(m), 100, 6);
+    auto l = wrap_n(f_vt_, brief_text(m), WIN_TEXT_W, 6);
     for (size_t i = 0; i < l.size(); i++)
-      text(d, f_vt_, x + 10, y + 30 + (int) i * 21, ink(), l[i]);
+      text(d, f_vt_, x + WIN_PAD, y + 30 + (int) i * 21, ink(), l[i]);
     return;
   }
   this->win_(d, x, y, w, h, upper(T.now));
   const BM &icon = now_bitmap(m.now_icon);
   bitmap(d, icon, cx - bm_w(icon) * 2, y + 16, 4, ink());
-  auto t = wrap_n(f_vt_, m.now_title, 100, 2);
+  auto t = wrap_n(f_vt_, m.now_title, WIN_TEXT_W, 2);
   for (size_t i = 0; i < t.size(); i++)
     text(d, f_vt_, cx, y + 74 + (int) i * 20, ink(), t[i], Align::CENTER);
-  int yb = y + 74 + (int) t.size() * 20 + 4;
-  text(d, f_vt_, cx, yb, ink(105), fit_phrase(f_vt_, m.now_body, 100), Align::CENTER);
-  if (yb + 20 < y + h - 6)
-    text(d, f_vt_, cx, yb + 20, ink(105), fit(f_vt_, m.now_detail, 100), Align::CENTER);
+  // The lines left under the title go to the body first ("6 · Język polski"
+  // needs two), the detail (a time) only when one is still free.
+  int yb = y + 74 + (int) t.size() * 20 + 4, slots = 0;
+  for (int yy = yb; yy < y + h - 6; yy += 20)
+    slots++;
+  auto b = uu::wrap_phrase(f_vt_, m.now_body, WIN_TEXT_W, std::max(1, std::min(2, slots)));
+  for (const auto &l : b) {
+    text(d, f_vt_, cx, yb, ink(), fit(f_vt_, l, WIN_TEXT_W), Align::CENTER);
+    yb += 20;
+  }
+  if ((int) b.size() < slots)
+    text(d, f_vt_, cx, yb, ink(), fit(f_vt_, m.now_detail, WIN_TEXT_W), Align::CENTER);
 }
 
 // ------------------------------------------------------------------ LISTEN
 // A microphone window with chunky level bars (two samples per bar), the
-// elapsed time ticking in the title bar like a recorder.
+// elapsed time ticking in the title bar like a recorder, the steps beside it.
 void PixelSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  this->titlebar_(d, upper(T.listening), "REC " + mmss(m.listen_seconds));
-  this->win_(d, 8, 30, 384, 150, upper(T.mic));
+  this->conv_bar_(d, m, true);
+  // No record dot: next to the strip it read as a fourth step under way.
+  char rec[16];
+  snprintf(rec, sizeof(rec), "REC %d:%02d", m.listen_seconds / 60, m.listen_seconds % 60);
+  text(d, f_s_, 8, BAR_Y, paper(), rec, Align::LEFT, ink());
+  this->win_(d, 8, 30, 384, 150, upper(T.listening));
   const size_t n = m.mic_history.size() / 2;
   for (size_t i = 0; i < n; i++) {
     float v = std::max(m.mic_history[2 * i], m.mic_history[2 * i + 1]);
@@ -289,56 +353,36 @@ void PixelSkin::listen_(Display &d, const Model &m) {
     int hgt = 4 + units * 8;
     fill_rect(d, 16 + (int) i * 8, 104 - units * 4, 6, hgt, ink());
   }
+  // Black: conversation screens are refreshed 1-bit.
   text(d, f_vt_, 16, 206, ink(), fit(f_vt_, std::string(T.speak_naturally) + ".", 368));
-  text(d, f_vt_, 16, 228, ink(105), fit(f_vt_, T.stop_when_quiet, 368));
+  text(d, f_vt_, 16, 228, ink(), fit(f_vt_, T.stop_when_quiet, 368));
   this->button_(d, 164, 272, 'B', 13, T.finish, 20, 7);
   this->button_(d, 288, 272, 'v', 13, T.cancel, 20, 7);
 }
 
 // ------------------------------------------------------------------ THINK
-// Quest log: what was heard, then the three steps as checkboxes.
+// The steps are in the title bar; the answer window says what is going on,
+// in words, with an hourglass, until the answer is written into it.
 void PixelSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  this->titlebar_(d, upper(T.thinking_title), hhmm(m.hour, m.minute));
-  this->win_(d, 14, 34, 372, 72, upper(T.heard));
-  auto q = wrap_n(f_vt_, "> " + (m.question.empty() ? std::string("...") : m.question), 344, 2);
-  for (size_t i = 0; i < q.size(); i++)
-    text(d, f_vt_, 26, 62 + (int) i * 24, ink(), q[i]);
-
-  this->win_(d, 14, 118, 372, 126, upper(T.progress));
-  int st = clampi(m.pipeline_step, 0, 2);
-  for (int i = 0; i < 3; i++) {
-    int y = 152 + i * 30;
-    const BM &b = i < st ? BM_BOX_OK : (i == st ? BM_PLAY : BM_BOX);
-    bitmap(d, b, 28, y - 15, 2, ink());
-    std::string l = T.steps[i];
-    if (i == st)
-      l += "...";
-    text(d, f_vt_, 52, y, ink(), l);
-  }
+  this->conv_bar_(d, m, true);
+  this->conv_head_(d, m, 168);
+  // At the sentence size of the answer, a size down if long; clear of the hourglass.
+  const std::string big = T.thinking;
+  Font *bf = measure(f_say_, big) <= ANS_W - 40 ? f_say_ : f_m_;
+  text(d, bf, ANS_X, 122, ink(), big);
+  bitmap(d, BM_HOURGLASS, 346, 98, 3, ink());
+  const int st = clampi(m.pipeline_step, 0, 2);
+  text(d, f_vt_, ANS_X, 152, ink(), fit(f_vt_, std::string(T.steps[st]) + "…", ANS_W));
   this->button_(d, 288, 272, 'v', 13, T.cancel, 20, 7);
 }
 
 // ------------------------------------------------------------------ ANSWER
 void PixelSkin::answer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  this->titlebar_(d, upper(T.assistant), hhmm(m.hour, m.minute));
-  this->win_(d, 14, 28, 372, 42, "");
-  text(d, f_vt_, 26, 56, ink(), fit(f_vt_, "> " + m.question, 348));
-
-  bool facts = !m.facts.empty();
-  int wh = facts ? 168 : 212;
-  this->win_(d, 14, 80, 372, wh, upper(T.answer));
-  AnswerLayout a = layout_answer(f_vt_, m.answer, 344, this->answer_lines_(m), m.answer_words_shown);
-  for (size_t i = 0; i < a.lines.size(); i++)
-    text(d, f_vt_, 26, 110 + (int) i * 24, ink(), a.lines[i]);
-  if (a.cur >= 0) {
-    const std::string &l = a.lines[a.cur];
-    int x = l.empty() ? 26 : std::min(26 + measure(f_vt_, l) + 4, 370);
-    fill_rect(d, x, 110 + a.cur * 24 - 16, 10, 18, ink());
-  } else if (a.more) {
-    bitmap(d, BM_ARROW, 360, 80 + wh - 18, 2, ink());
-  }
+  this->conv_bar_(d, m, false);
+  this->conv_head_(d, m, m.facts.empty() ? 212 : 168);
+  uu::draw_answer(d, this->answer_type_(m), m, ANS_X, ANS_W, ink(), paper());
 
   for (size_t i = 0; i < m.facts.size() && i < 3; i++) {
     int x = 14 + (int) i * 126;
@@ -374,7 +418,7 @@ void PixelSkin::weather_(Display &d, const Model &m) {
   text(d, f_vt_, 96, 96, ink(), "min " + temp_str(m.fc_lo, true));
   text(d, f_vt_, 96, 118, ink(), fit(f_vt_, lower(m.fc_summary), 288));
   text(d, f_m_, 384, 70, ink(), mm_str(total, false, T.decimal_sep), Align::RIGHT);
-  text(d, f_vt_, 384, 92, ink(105), lower(T.precip), Align::RIGHT);
+  text(d, f_vt_, 384, 92, ink(), lower(T.precip), Align::RIGHT);
 
   float lo, hi;
   fc_temp_range(m, lo, hi);
@@ -403,14 +447,21 @@ void PixelSkin::weather_(Display &d, const Model &m) {
     p.push_back(std::string(T.humidity_abbr) + " " + m.fc_humidity);
   if (!m.fc_sunset.empty())
     p.push_back(std::string(T.sunset_abbr) + " " + m.fc_sunset);
-  text(d, f_vt_, 16, 288, ink(), fit(f_vt_, join_dot(p, "  "), 368));
+  // Two spaces part the facts; when that does not fit ("sunset 15:..."), the
+  // facts get one each instead of the line being cut.
+  std::string line = join_dot(p, "  ");
+  if (measure(f_vt_, line) > 368) {
+    const std::string tight = join_dot(p, " ");
+    line = measure(f_vt_, tight) <= 368 ? tight : line;
+  }
+  text(d, f_vt_, 16, 288, ink(), fit(f_vt_, line, 368));
 }
 
 // ------------------------------------------------------------------ TIMER
 void PixelSkin::timer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   this->titlebar_(d, upper(T.timer) + ": " + upper(m.timer_name), hhmm(m.hour, m.minute));
-  text(d, f_xxl_, 200, 132, ink(), mmss(m.timer_remaining), Align::CENTER);
+  text(d, f_xxl_, 200, 132, ink(), strip0(mmss(m.timer_remaining)), Align::CENTER);
   text(d, f_s_, 20, 176, ink(), fit(f_s_, upper(T.time_label), 40));
   stroke_rect(d, 64, 158, 312, 24, ink(), 2);
   int on = (int) lroundf(timer_frac(m) * 30);

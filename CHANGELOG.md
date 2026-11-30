@@ -6,6 +6,33 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Every skin polished to the atlas standard (2026-11-30)
+- **All nine skins:**
+  - The conversation steps sit in the top bar of listening, thinking and answer (`uu::steps_strip`).
+  - Thinking and answer share one head, and the thinking page says the current step in words instead of a big step list.
+  - The answer is sized to its length (`uu::pick_answer_type`). Each skin got at most two new answer fonts in its own family.
+  - Small text is black on grey fills. Secondary grey is no lighter than 80. Grey that became white on 1-bit screens is black.
+  - The timer screen shows "7:32", not "07:32".
+- **A running timer on the page of the day** shows whole minutes and refreshes once a minute. It used to cost a partial every second, plus a 6.6 s grey renew every 30 of them.
+- **Driver: distant live rects refresh as separate windows.** The panel refreshes one window per partial and drives everything in it 1-bit. The clock at the top and a timer at the bottom made that window cover most of a grey page, and its bands and fills came out as outlines and specks. When the rects' union is more than 1.5x their area, each rect gets its own refresh.
+- **Driver: after a grey refresh, the remembered image uses the 1-bit threshold** (level 10, was 8). Glyph edge pixels at levels 8-9 were driven black by every partial: the specks on tiles' digits.
+- **Shared pages:**
+  - Darker secondary grey.
+  - Past events readable (120, was 150).
+  - Room names on the house page in black.
+  - School calendar prefixes ("[kartkówka] ...") become a small label over the title.
+- **The battery is read at boot**, so the first page no longer shows "–" for 30 s.
+- **No-break and thin spaces are drawn as plain spaces.** School data uses them, and fonts without the glyph drew "Językangielski".
+- **Line breaks keep a number with its unit** ("4 mm", "12 km/h") as well as one-letter words with the next word (`glue_to_next`).
+- **A space is at least half an "n" wide.** Manrope and Barlow have 2 px spaces at 11-12 px, and "Język angielski" read as one word.
+- **Now card (blueprint):** an event's title drops its device's name ("Szkoła Kacpra Nowa ocena" -> "Nowa ocena"). The label already says the kind, and the long form was cut on every skin.
+- **Timer screens:**
+  - Dial: the readout no longer touches the dial's numerals.
+  - Poster: no grey corner, which became a stray outline arc on 1-bit.
+- **Atlas:**
+  - A long answer steps down to 15 px before it is cut.
+  - A long next-event title steps down a size before it is cut.
+
 ### Fast refresh, experimental (2026-11-30)
 - "Fast refresh" switch (config, off by default): full black-and-white
   screen changes use the fast external waveform from Zectrix Lab's driver

@@ -9,7 +9,7 @@
 # Text fonts: GF_Latin_Core, which covers every on-screen language (en, pl,
 # de, nl, fr, es). Press Start 2P and VT323 lack part of that set (U+2212
 # minus among them), hence ignore_missing_glyphs.
-# Rough flash for all fonts below: ~25 KB.
+# Rough flash for all fonts below: ~75 KB (the two answer sizes ~50 KB).
 
 font:
   - id: pixel_s              # title bars, window titles, small capitals
@@ -24,11 +24,20 @@ font:
     bpp: 1
     glyphsets: [GF_Latin_Core]
     ignore_missing_glyphs: true
-  - id: pixel_l              # tomorrow's high ("6°C")
+  # The answer, sized to its length (PixelSkin::answer_type_): 4x and 3x of
+  # the 8 px grid for a word or a sentence, pixel_m (2x) for a few sentences.
+  - id: pixel_say            # answer: a sentence; "Thinking…"
+    file: "gfonts://Press Start 2P"
+    size: 24
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+    ignore_missing_glyphs: true
+  - id: pixel_l              # answer: a word or two; tomorrow's high ("6°C")
     file: "gfonts://Press Start 2P"
     size: 32
     bpp: 1
-    glyphs: ["0123456789:-°C"]
+    glyphsets: [GF_Latin_Core]
+    ignore_missing_glyphs: true
   - id: pixel_xl             # idle clock
     file: "gfonts://Press Start 2P"
     size: 48
@@ -53,5 +62,5 @@ esphome:
       then:
         - lambda: |-
             id(ui).add_skin(new note4_ui::PixelSkin(
-                id(pixel_s), id(pixel_m), id(pixel_l), id(pixel_xl),
-                id(pixel_xxl), id(pixel_vt)));
+                id(pixel_s), id(pixel_m), id(pixel_say), id(pixel_l),
+                id(pixel_xl), id(pixel_xxl), id(pixel_vt)));

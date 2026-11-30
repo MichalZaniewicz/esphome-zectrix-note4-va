@@ -19,8 +19,10 @@ const Color WH = ink(255);
 // turns them into white with an outline, never into a dot raster.
 const Color CHIP = tone(222);
 const Color CELL = tone(232);
-const Color MUTED = ink(110);  // secondary text
-const Color PAST = ink(150);   // events already over
+// Secondary text; 110 read as faint on the panel at 13 px.
+const Color MUTED = ink(80);
+// Events already over: visibly behind, still readable (150 was barely there).
+const Color PAST = ink(120);
 
 std::string hm(float h) {
   if (std::isnan(h))
@@ -71,13 +73,26 @@ void agenda(Display &d, const Model &m, const PageFonts &f) {
     const int line_h = 19;
     size_t shown = 0;
     for (const auto &item : m.allday) {
-      auto lines = wrap_lines(f.body, item, 348, 2);
-      const int h = (int) lines.size() * line_h + 10;
+      // School calendars prefix a kind in brackets ("[kartkówka] Polish:
+      // ..."): it becomes a small label over the title, not raw brackets.
+      std::string tag, title = item;
+      const size_t close = item.find(']');
+      if (!item.empty() && item[0] == '[' && close != std::string::npos && close < 32) {
+        tag = item.substr(1, close - 1);
+        title = item.substr(close + 1);
+        while (!title.empty() && title[0] == ' ')
+          title.erase(0, 1);
+      }
+      const int tag_h = tag.empty() ? 0 : 13;
+      auto lines = wrap_lines(f.body, title, 348, 2);
+      const int h = tag_h + (int) lines.size() * line_h + 10;
       if (y + h > 292 - 3 * 30 && shown > 0)
         break;
       fill_round(d, 16, y, 368, h, 8, CHIP);
+      if (!tag.empty())
+        text(d, f.label, 26, y + 15, K, fit(f.label, upper(tag), 348, 1.2f), Align::LEFT, CHIP, 1.2f);
       for (size_t i = 0; i < lines.size(); i++)
-        text(d, f.body, 26, y + 19 + (int) i * line_h, K, lines[i], Align::LEFT, CHIP);
+        text(d, f.body, 26, y + tag_h + 19 + (int) i * line_h, K, lines[i], Align::LEFT, CHIP);
       y += h + 6;
       shown++;
     }
@@ -140,7 +155,8 @@ void home(Display &d, const Model &m, const PageFonts &f) {
     const int x = 16 + (int) (i % 2) * 188, y = top + (int) (i / 2) * (cell_h + gap);
     const Color bg = r.alert ? K : CELL, fg = r.alert ? WH : K;
     fill_round(d, x, y, 180, cell_h, 10, bg);
-    text(d, f.small, x + 12, y + 19, r.alert ? WH : MUTED, fit(f.small, r.label, 156), Align::LEFT, bg);
+    // Black on the grey cell: small grey text on grey all but vanished.
+    text(d, f.small, x + 12, y + 19, r.alert ? WH : K, fit(f.small, r.label, 156), Align::LEFT, bg);
     // Long values ("open for 12 min") step down to the body size before cutting.
     Font *vf = measure(f.title, r.value) <= 156 ? f.title : f.body;
     text(d, vf, x + 12, y + cell_h - 12, fg, fit(vf, r.value, 156), Align::LEFT, bg);

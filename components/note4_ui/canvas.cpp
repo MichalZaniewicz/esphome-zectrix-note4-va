@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace esphome {
 namespace note4_ui {
@@ -155,14 +156,58 @@ template<typename F> static int ls_run(Font *f, const std::string &s, float ls, 
   return inked ? ink_right : pen;
 }
 
-int measure(Font *f, const std::string &s, float ls) {
-  if (f == nullptr || s.empty())
-    return 0;
-  if (ls != 0)
-    return ls_run(f, s, ls, [](int, const char *) {});
+// No-break and thin spaces (U+00A0, U+2009, U+202F) as plain spaces for
+// drawing and measuring. Calendar and school data use them (a no-break space
+// in "Język angielski"), and fonts without the glyph drew nothing there.
+// wrap() still sees the original and keeps such words together.
+static std::string plain_spaces(const std::string &s) {
+  if (s.find('\xC2') == std::string::npos && s.find('\xE2') == std::string::npos)
+    return s;
+  std::string out;
+  out.reserve(s.size());
+  for (size_t i = 0; i < s.size(); i++) {
+    const unsigned char c = s[i];
+    if (c == 0xC2 && i + 1 < s.size() && (unsigned char) s[i + 1] == 0xA0) {
+      out += ' ';
+      i += 1;
+    } else if (c == 0xE2 && i + 2 < s.size() && (unsigned char) s[i + 1] == 0x80 &&
+               ((unsigned char) s[i + 2] == 0x89 || (unsigned char) s[i + 2] == 0xAF)) {
+      out += ' ';
+      i += 2;
+    } else {
+      out += (char) c;
+    }
+  }
+  return out;
+}
+
+// Pixels a space needs on top of its own advance. Some faces have 2 px spaces
+// at 11-12 px (Manrope, Barlow): words ran together on the panel ("Język
+// angielski" read as one word). A space is given at least half an "n".
+static int space_extra(Font *f) {
+  int w, xo, bl, h;
+  f->measure(" ", &w, &xo, &bl, &h);
+  const int sp = w + xo;
+  f->measure("n", &w, &xo, &bl, &h);
+  const int want = (w + xo + 1) / 2;
+  return want > sp ? want - sp : 0;
+}
+
+static int raw_width(Font *f, const std::string &s) {
   int w, xo, bl, h;
   f->measure(s.c_str(), &w, &xo, &bl, &h);
   return w + xo;
+}
+
+int measure(Font *f, const std::string &raw, float ls) {
+  if (f == nullptr || raw.empty())
+    return 0;
+  const std::string s = plain_spaces(raw);
+  if (ls != 0)
+    return ls_run(f, s, ls, [](int, const char *) {});
+  const int extra = space_extra(f);
+  const int spaces = extra > 0 ? (int) std::count(s.begin(), s.end(), ' ') : 0;
+  return raw_width(f, s) + extra * spaces;
 }
 
 // Glyphs are always ink, whatever colour a skin passes. A tone() text colour
@@ -175,13 +220,32 @@ int measure(Font *f, const std::string &s, float ls) {
 // and tone of the same grey look identical.
 static inline Color glyph_ink(Color c) { return Color(c.r, c.g, c.b, 0); }
 
-void text(Display &d, Font *f, int x, int y, Color c, const std::string &s, Align a, Color bg, float ls) {
-  if (f == nullptr || s.empty())
+void text(Display &d, Font *f, int x, int y, Color c, const std::string &raw, Align a, Color bg, float ls) {
+  if (f == nullptr || raw.empty())
     return;
+  const std::string s = plain_spaces(raw);
   c = glyph_ink(c);
   bg = glyph_ink(bg);
   if (ls == 0) {
-    d.print(x, y, f, c, baseline_align(a), s.c_str(), bg);
+    const int extra = s.find(' ') == std::string::npos ? 0 : space_extra(f);
+    if (extra == 0) {
+      d.print(x, y, f, c, baseline_align(a), s.c_str(), bg);
+      return;
+    }
+    // Word by word, each space widened (space_extra).
+    const int total = measure(f, s), gap = raw_width(f, " ") + extra;
+    int px = a == Align::CENTER ? x - total / 2 : a == Align::RIGHT ? x - total : x;
+    size_t i = 0;
+    while (i <= s.size()) {
+      size_t j = s.find(' ', i);
+      if (j == std::string::npos)
+        j = s.size();
+      const std::string word = s.substr(i, j - i);
+      if (!word.empty())
+        d.print(px, y, f, c, display::TextAlign::BASELINE_LEFT, word.c_str(), bg);
+      px += (word.empty() ? 0 : raw_width(f, word)) + gap;
+      i = j + 1;
+    }
     return;
   }
   const int total = measure(f, s, ls);
@@ -193,6 +257,30 @@ void text(Display &d, Font *f, int x, int y, Color c, const std::string &s, Alig
   ls_run(f, s, ls, [&](int gx, const char *glyph) {
     d.print(x0 + gx, y, f, c, display::TextAlign::BASELINE_LEFT, glyph, bg);
   });
+}
+
+bool glue_to_next(const std::string &prev, const std::string &next) {
+  // A one-letter word ("a", "w", "i", "z"): Polish typography keeps it off
+  // the end of a line.
+  if (prev.size() == 1 && std::isalpha((unsigned char) prev[0]))
+    return true;
+  // A number and its unit stay together ("4 mm", "12 km/h", "20 %"): the
+  // number has a digit and nothing but digits and , . : + -; the unit is 2-5
+  // bytes with no digit (a one-letter word after a number is not a unit:
+  // "17:00 i").
+  bool digit = false;
+  for (char c : prev) {
+    if (std::isdigit((unsigned char) c))
+      digit = true;
+    else if (!std::strchr(",.:+-", c))
+      return false;
+  }
+  if (!digit || next.size() < 2 || next.size() > 5)
+    return false;
+  for (char c : next)
+    if (std::isdigit((unsigned char) c))
+      return false;
+  return true;
 }
 
 std::vector<std::string> wrap(Font *f, const std::string &s, int max_w) {
@@ -218,14 +306,18 @@ std::vector<std::string> wrap(Font *f, const std::string &s, int max_w) {
       i = j;
       std::string trial = line.empty() ? word : line + " " + word;
       if (!line.empty() && measure(f, trial) > max_w) {
-        // A one-letter word does not end a line ("a", "w", "i", "z" in
-        // Polish typography): it moves down with the word it belongs to.
-        // Runs of them too ("a w").
+        // Words that must not end a line move down with the word they belong
+        // to (glue_to_next), runs of them too ("a w").
         size_t cut = line.size();
-        for (;;) {
+        std::string next = word;
+        while (cut > 0) {
           const size_t sp = line.rfind(' ', cut - 1);
-          if (sp == std::string::npos || cut - sp != 2 || !std::isalpha((unsigned char) line[sp + 1]))
+          if (sp == std::string::npos)
             break;
+          const std::string prev = line.substr(sp + 1, cut - sp - 1);
+          if (!glue_to_next(prev, next))
+            break;
+          next = prev;
           cut = sp;
         }
         if (cut < line.size() && cut > 0) {

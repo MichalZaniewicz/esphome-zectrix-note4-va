@@ -11,6 +11,7 @@
 #pragma once
 
 #include "note4_ui.h"
+#include "ui_util.h"
 
 namespace esphome {
 namespace note4_ui {
@@ -53,12 +54,7 @@ class AtlasSkin : public Skin {
   void think_(Display &d, const Model &m);
   void answer_(Display &d, const Model &m);
   void timer_(Display &d, const Model &m);
-  int answer_lines_(const Model &m) const { return m.facts.empty() ? 8 : 6; }
-  struct AnswerType {
-    Font *font;
-    int size, base, pitch, lines;  // px size, first baseline, line pitch, max lines
-  };
-  AnswerType answer_type_(const Model &m) const;
+  uu::AnswerType answer_type_(const Model &m) const;
   AtlasFonts f_;
 };
 

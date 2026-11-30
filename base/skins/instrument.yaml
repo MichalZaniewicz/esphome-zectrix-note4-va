@@ -5,23 +5,28 @@
 # Text fonts: GF_Latin_Core, which covers every on-screen language (en, pl,
 # de, nl, fr, es) and has ” ° · … – „ « ».
 # Big numerals carry only the glyphs they show.
+#
+# The page of the day is drawn in 16 greys with the clock (and a timer)
+# ticking as partial 1-bit refreshes on top. Its numerals are 1-bit fonts: a
+# partial left the anti-aliased edge pixels of 4-bit digits half grey, half
+# redrawn black (specks); a 1-bit glyph is the same in both.
 
 font:
   # ---- IBM Plex Mono ----
   - id: instrument_clock
     file: "gfonts://IBM Plex Mono@600"
     size: 78
-    bpp: 4
+    bpp: 1
     glyphs: ["0123456789:"]
   - id: instrument_next
     file: "gfonts://IBM Plex Mono@600"
     size: 26
-    bpp: 4
+    bpp: 1
     glyphs: ["0123456789:–"]
   - id: instrument_card
     file: "gfonts://IBM Plex Mono@600"
     size: 28
-    bpp: 4
+    bpp: 1
     glyphs: ["0123456789:+-/°–"]
   - id: instrument_fc_hi
     file: "gfonts://IBM Plex Mono@600"
@@ -79,6 +84,18 @@ font:
     size: 19
     bpp: 4
     glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (InstrumentSkin::answer_type_): a word or
+  # two, a sentence. Longer replies use instrument_answer, then the mono 13.
+  - id: instrument_say_xl
+    file: "gfonts://IBM Plex Sans@400"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: instrument_say_l
+    file: "gfonts://IBM Plex Sans@400"
+    size: 30
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
 
 esphome:
   on_boot:
@@ -102,4 +119,6 @@ esphome:
             f.m9 = id(instrument_m9);
             f.m8s = id(instrument_m8s);
             f.answer = id(instrument_answer);
+            f.say_xl = id(instrument_say_xl);
+            f.say_l = id(instrument_say_l);
             id(ui).add_skin(new note4_ui::InstrumentSkin(f));

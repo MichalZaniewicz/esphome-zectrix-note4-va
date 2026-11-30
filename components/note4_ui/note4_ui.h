@@ -146,6 +146,9 @@ void text(Display &d, Font *f, int x, int y, Color c, const std::string &s, Alig
           Color bg = paper(), float ls = 0);
 int measure(Font *f, const std::string &s, float ls = 0);
 std::vector<std::string> wrap(Font *f, const std::string &s, int max_w);
+// Whether `prev` must not end a line before `next`: a one-letter word, or a
+// number before its unit ("4 mm"). wrap() and the answer layout honour it.
+bool glue_to_next(const std::string &prev, const std::string &next);
 // Digits in fixed-width cells so a ticking clock does not jitter.
 void fixed_digits(Display &d, Font *f, int cx, int y, Color c, const std::string &s, Color bg = paper());
 

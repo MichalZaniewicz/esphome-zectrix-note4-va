@@ -194,6 +194,10 @@ float now_hours(const Model &m) {
   return std::min(22.0f, std::max(6.0f, h));
 }
 
+int timer_minutes_left(const Model &m) { return (std::max(0, m.timer_remaining) + 59) / 60; }
+
+std::string timer_minutes(const Model &m) { return std::to_string(timer_minutes_left(m)) + " min"; }
+
 float timer_frac(const Model &m) {
   if (m.timer_total <= 0)
     return 0;
@@ -320,7 +324,7 @@ AnswerLayout layout_answer(Font *f, const Model &m, int max_w, int max_lines) {
         // A one-letter word does not end a line (as in wrap()).
         // Runs of them too ("a w").
         int keep = i;
-        while (keep - 1 > start && words[keep - 1].size() == 1 && std::isalpha((unsigned char) words[keep - 1][0]))
+        while (keep - 1 > start && glue_to_next(words[keep - 1], words[keep]))
           keep--;
         if (keep < i) {
           ranges.emplace_back(start, keep);
@@ -388,6 +392,81 @@ std::vector<Rect> typing_rects(const AnswerLayout &L, int x, int w, int y0, int 
     return {Rect{x, y0 - up, w, (L.max_lines - 1) * pitch + h}};
   int top = std::max(0, L.cursor_line - 1);
   return {Rect{x, y0 + top * pitch - up, w, (L.cursor_line - top) * pitch + h}};
+}
+
+// ---------------------------------------------------------------------------
+// Conversation
+
+// One step's label as the strip draws it. A tracked small space is too narrow
+// to part caps: "HOMEASSISTANT". Not in a monospace font, where a space is
+// already a full cell.
+static std::string strip_label(Font *f, const Model &m, int i, float ls, bool caps) {
+  // Compared untracked: tracking adds the same to both and hid the difference.
+  const bool widen = caps && measure(f, " ") * 2 < measure(f, "N");
+  std::string s;
+  for (char ch : caps ? upper(m.tr->steps_short[i]) : std::string(m.tr->steps_short[i]))
+    s += ch == ' ' && widen ? std::string("  ") : std::string(1, ch);
+  return s;
+}
+
+int steps_strip_width(Font *f, const Model &m, float ls, bool caps) {
+  int w = 0;
+  for (int i = 2; i >= 0; i--)
+    w += measure(f, strip_label(f, m, i, ls, caps), ls) + 5 + 9 + (i > 0 ? 12 : 0);
+  return w;
+}
+
+int steps_strip(Display &d, Font *f, const Model &m, int x, int y, int cy, bool live, Color c, Color bg, float ls,
+                bool caps) {
+  for (int i = 2; i >= 0; i--) {
+    const std::string s = strip_label(f, m, i, ls, caps);
+    text(d, f, x, y, c, s, Align::RIGHT, bg, ls);
+    x -= measure(f, s, ls) + 5;
+    if (i < m.pipeline_step) {
+      thick_line(d, x - 9, cy, x - 6, cy + 3, 1.6f, c);
+      thick_line(d, x - 6, cy + 3, x - 1, cy - 4, 1.6f, c);
+    } else if (live && i == m.pipeline_step) {
+      fill_circle(d, x - 5, cy, 3.5f, c);
+    } else {
+      ring(d, x - 5, cy, 3.5f, 1.2f, c);
+    }
+    x -= 9;
+    if (i > 0)
+      x -= 12;
+  }
+  return x;
+}
+
+AnswerType pick_answer_type(const Model &m, const AnswerType *types, int n, int w) {
+  for (int k = 0; k < n - 1; k++) {
+    const AnswerType &t = types[k];
+    if (t.font == nullptr)
+      continue;
+    const auto lines = wrap(t.font, m.answer, w);
+    bool fits = (int) lines.size() <= t.lines;
+    for (const auto &l : lines)
+      fits = fits && measure(t.font, l) <= w;  // one word wider than the page
+    if (fits)
+      return t;
+  }
+  return types[n - 1];
+}
+
+void draw_answer(Display &d, const AnswerType &t, const Model &m, int x, int w, Color c, Color bg) {
+  AnswerLayout L = layout_answer(t.font, m, w, t.lines);
+  for (size_t i = 0; i < L.lines.size(); i++)
+    text(d, t.font, x, t.base + (int) i * t.pitch, c, L.lines[i], Align::LEFT, bg);
+  if (L.typing) {
+    // A block the height of a capital, a third of the size wide.
+    const int cap = t.size * 3 / 4;
+    fill_rect(d, x + L.cursor_w + (L.cursor_w > 0 ? t.size / 5 : 0), t.base + L.cursor_line * t.pitch - cap,
+              std::max(6, t.size * 2 / 5), cap + t.size / 5, c);
+  }
+}
+
+std::vector<Rect> answer_rects(const AnswerType &t, const Model &m, int x, int w) {
+  AnswerLayout L = layout_answer(t.font, m, w, t.lines);
+  return typing_rects(L, x - 4, w + 8, t.base, t.pitch, t.size + t.size / 8 + 1, t.size * 3 / 2);
 }
 
 // ---------------------------------------------------------------------------
