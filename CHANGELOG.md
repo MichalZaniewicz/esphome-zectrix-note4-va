@@ -6,6 +6,17 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Fast refresh, experimental (2026-11-30)
+- "Fast refresh" switch (config, off by default): black-and-white refreshes
+  use the fast external waveform from Zectrix Lab's driver (ported from
+  macau-bus, MIT). Measured: full 1-bit 350-560 ms instead of ~1250 ms,
+  the clock tick 550 ms instead of ~780 ms.
+- Fast partial refreshes drive only the pixels that change; the rest get a
+  blanked "hold" table, so the grey page of the day under the clock window
+  survives. The ghosting guard still does a clean OTP full refresh.
+- The fast session (internal power on, waveform resident) closes after 5 s
+  idle.
+
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey
   pages (the clock and a running timer tick on white), greys carry the

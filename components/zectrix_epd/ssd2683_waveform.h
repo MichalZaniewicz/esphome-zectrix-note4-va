@@ -114,6 +114,16 @@ constexpr void DisableRecord0Byte(
     (*waveform)[offset] = 0xFF;
 }
 
+// The fast B/W waveform with code 11 (table 4) blanked: no drive, the pixel
+// keeps whatever it shows. Lets a fast partial refresh touch only the pixels
+// that change, so greys and unchanged ink inside the window stay put (the same
+// hold the four-gray candidate below uses for its white base).
+constexpr std::array<uint8_t, kWaveformSize> MakeFastBwHoldWaveform() {
+    auto waveform = kFastBwWaveform;
+    BlankTable(&waveform, 4);
+    return waveform;
+}
+
 // First SSD2683 four-gray candidate derived from two rounds of panel tests.
 // With DDX=1, code tables 1..4 select native 2bpp values 00, 01, 10 and 11.
 // Every refresh starts from an OTP-white panel, so only white-to-target

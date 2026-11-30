@@ -402,6 +402,7 @@ esphome:
             id(ui).set_gray_enabled(id(gray16).state);
             id(ui).set_gray_live(id(gray16).state);
             id(epd)->set_partial_after_gray(id(gray16).state);
+            id(epd)->set_fast_mono(id(fast_refresh).state);
             id(ui_ready) = true;
             const std::string want = id(skin_select).current_option().str();
             if (!want.empty() && !id(ui).set_skin(want))
@@ -2300,11 +2301,10 @@ switch:
     on_turn_off:
       - microphone.unmute:
 
-  # 16 GREYS OR TWO. With this on, screens without live regions (the forecast)
-  # get a 16-grey full refresh; off, everything is 1-bit with the Bayer raster.
-  # Screens with a clock, a timer or a waveform are 1-bit either way - the
-  # panel driver forbids a partial refresh after a grey one - so this mostly
-  # decides how the weather looks, and how long its refresh takes.
+  # 16 GREYS OR TWO. With this on, the forecast, today's plan, the house and
+  # the page of the day get a 16-grey full refresh (~6.6 s), and the clock on
+  # the page of the day ticks as partial refreshes on top of it. Off,
+  # everything is 1-bit with the Bayer raster.
   - platform: template
     id: gray16
     name: "16 greys"
@@ -2326,6 +2326,24 @@ switch:
           id(ui).set_gray_live(false);
           id(epd)->set_partial_after_gray(false);
           if (id(ui_ready)) id(ui).changed(false);
+
+  # FAST REFRESH (experiment). Black-and-white refreshes - the conversation
+  # screens, the timer, the clock tick - use the fast external waveform from
+  # Zectrix Lab's driver: about 0.4 s instead of 0.8 s (partial) or 1.25 s
+  # (full), with a little less contrast and more ghosting. Every few dozen
+  # partials the ghosting guard still does a clean full refresh. Grey pages
+  # are not affected.
+  - platform: template
+    id: fast_refresh
+    name: "Fast refresh"
+    icon: mdi:flash
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    on_turn_on:
+      - lambda: id(epd)->set_fast_mono(true);
+    on_turn_off:
+      - lambda: id(epd)->set_fast_mono(false);
 
   # Exposed (not `internal:`) so an HA automation can silence a timer that is
   # ringing in an empty kitchen.
