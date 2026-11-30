@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note 4 setup</title>
+<meta name="description" content="Configure a Zectrix Note 4 voice assistant: get your ESPHome config and the Home Assistant automations, ready to paste.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --card: #ffffff;
+    --ink: #141414;
+    --muted: #5c5c58;
+    --faint: #8a8a85;
+    --line: #e2e0d9;
+    --field: #fbfaf7;
+    --accent: #141414;
+    --accent-ink: #ffffff;
+    --ok: #1f7a3d;
+    --err: #b3261e;
+    --code: #1b1b1a;
+    --code-ink: #ecebe6;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121211;
+      --card: #1b1b1a;
+      --ink: #f0efe9;
+      --muted: #b2b0a8;
+      --faint: #85837c;
+      --line: #2f2e2b;
+      --field: #222220;
+      --accent: #f0efe9;
+      --accent-ink: #141414;
+      --ok: #6cc28a;
+      --err: #f08a80;
+      --code: #0d0d0c;
+      --code-ink: #e8e7e1;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 22px 0 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand-mark {
+    width: 34px; height: 28px; border-radius: 7px; border: 2px solid var(--ink);
+    display: grid; place-items: center; font: 700 11px/1 Inter, sans-serif; letter-spacing: .04em;
+  }
+  .brand b { font-size: 15px; }
+  .brand > span > span { color: var(--muted); font-size: 13px; display: block; }
+  .langs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .langs button {
+    border: 0; background: transparent; color: var(--muted); font: 600 12px Inter, sans-serif;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .langs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+  .hero { padding: 26px 0 30px; max-width: 760px; }
+  .hero h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 12px; }
+  .hero p { color: var(--muted); margin: 0; font-size: 16px; }
+  .hero .private { margin-top: 14px; font-size: 13px; color: var(--faint); display: flex; gap: 8px; align-items: center; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 452px; gap: 28px; align-items: start; padding-bottom: 80px; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .side { order: -1; position: static; } .side .sum { display: none; } }
+  @media (max-width: 520px) { .wrap { padding: 0 16px; } section.step { padding: 20px 16px 18px; } .step > p.lead { margin-left: 0; } }
+
+  section.step {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 26px 26px 22px; margin-bottom: 18px;
+  }
+  .step-head { display: flex; gap: 14px; align-items: baseline; margin-bottom: 6px; }
+  .num {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+    font: 700 13px/26px Inter, sans-serif; text-align: center; transform: translateY(-2px);
+  }
+  .step h2 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+  .step > p.lead { color: var(--muted); margin: 0 0 18px 40px; font-size: 14px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+  .grid .full { grid-column: 1 / -1; }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+
+  label.f { display: block; }
+  .f > span.t { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .f > span.h { display: block; color: var(--faint); font-size: 12.5px; margin-top: 6px; line-height: 1.45; }
+  .f > span.e { display: none; color: var(--err); font-size: 12.5px; margin-top: 6px; }
+  .f.bad > span.e { display: block; }
+  .f.bad input, .f.bad textarea { border-color: var(--err); }
+  input[type=text], input[type=number], input[type=time], input[type=password], select, textarea {
+    width: 100%; font: 14px Inter, sans-serif; color: var(--ink); background: var(--field);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { font: 13px/1.5 "JetBrains Mono", ui-monospace, monospace; min-height: 64px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace !important; font-size: 13px !important; }
+
+  .skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 620px) { .skins { grid-template-columns: repeat(2, 1fr); } }
+  .skin {
+    position: relative; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px; cursor: pointer;
+    background: var(--field); transition: border-color .15s, transform .15s;
+  }
+  .skin:hover { border-color: var(--faint); }
+  .skin.sel { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+  .skin img { width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; border-radius: 6px; background: #fff; border: 1px solid var(--line); }
+  .skin .nm { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; font-weight: 600; font-size: 13px; }
+  .skin .ds { color: var(--faint); font-size: 11.5px; line-height: 1.35; margin-top: 2px; min-height: 31px; }
+  .skin .inc { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .skin .inc input { margin: 0; accent-color: var(--ink); }
+  .badge { font: 600 10px Inter, sans-serif; letter-spacing: .05em; text-transform: uppercase; background: var(--accent); color: var(--accent-ink); padding: 2px 6px; border-radius: 5px; }
+
+  details.more { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
+  details.more summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--muted); list-style: none; }
+  details.more summary::before { content: "+ "; }
+  details.more[open] summary::before { content: "− "; }
+  details.more .grid { margin-top: 14px; }
+
+  .bp { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+  .bp-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--field); }
+  .bp-head .txt { flex: 1; min-width: 0; }
+  .bp-head b { display: block; font-size: 14px; }
+  .bp-head small { color: var(--faint); font-size: 12.5px; }
+  .bp-body { padding: 16px; border-top: 1px solid var(--line); }
+  .bp.off .bp-body { display: none; }
+  .switch { position: relative; width: 40px; height: 23px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch i { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: background .15s; cursor: pointer; }
+  .switch i::after { content: ""; position: absolute; width: 17px; height: 17px; left: 3px; top: 3px; background: var(--card); border-radius: 50%; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i::after { transform: translateX(17px); }
+  .switch input:focus-visible + i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 25%, transparent); }
+
+  .rows { display: grid; gap: 8px; }
+  .row2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+
+  .side { position: sticky; top: 18px; }
+  .device {
+    background: linear-gradient(#ffffff, #f2f1ec); border-radius: 30px; padding: 22px 22px 58px;
+    box-shadow: 0 1px 0 #fff inset, 0 18px 40px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.08);
+    position: relative; border: 1px solid #dcdad3;
+  }
+  .screen { background: #d9d8d2; border-radius: 8px; padding: 6px; box-shadow: inset 0 1px 3px rgba(0,0,0,.25); }
+  .screen img { width: 100%; height: auto; aspect-ratio: 4 / 3; display: block; image-rendering: pixelated; border-radius: 3px; background: #fff; }
+  .grille { position: absolute; left: 34px; bottom: 20px; display: grid; grid-template-columns: repeat(6, 5px); gap: 4px; }
+  .grille i { width: 5px; height: 5px; border-radius: 50%; background: #c9c7c0; }
+  .btn-round { position: absolute; right: 28px; bottom: 13px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #d1cfc8; background: #fbfbf9; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .led { position: absolute; right: 76px; bottom: 29px; width: 4px; height: 4px; border-radius: 50%; background: #c9c7c0; }
+  .cap { text-align: center; color: var(--faint); font-size: 12.5px; margin-top: 14px; }
+  .side .sum { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-top: 18px; font-size: 13px; }
+  .sum dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+  .sum dt { color: var(--faint); }
+  .sum dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+  .out-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; }
+  .out-tabs button {
+    border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 999px;
+    padding: 7px 14px; font: 600 13px Inter, sans-serif; cursor: pointer;
+  }
+  .out-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .out-tabs button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--err); margin-left: 6px; vertical-align: middle; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .how { margin: 0 0 14px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  .how li { margin: 4px 0; }
+  .how code, .lead code, .h code { font: 12.5px "JetBrains Mono", monospace; background: var(--field); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
+  .codebox { position: relative; }
+  .codebox pre {
+    margin: 0; background: var(--code); color: var(--code-ink); border-radius: 12px; padding: 16px 18px;
+    font: 12.5px/1.6 "JetBrains Mono", ui-monospace, monospace; overflow: auto; max-height: 520px; tab-size: 2;
+  }
+  .codebox .acts { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 9px; padding: 8px 13px; font: 600 13px Inter, sans-serif; cursor: pointer; text-decoration: none;
+  }
+  .btn.dark { background: #2a2a28; color: #eceae4; border-color: #3a3a37; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn:hover { filter: brightness(1.06); }
+  .bp-out { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .bp-out h3 { margin: 0 0 4px; font-size: 15px; }
+  .bp-out p { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+  .bp-out .line { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .empty { color: var(--faint); font-size: 14px; padding: 8px 0; }
+  .warn { display: none; background: color-mix(in srgb, var(--err) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--err) 35%, var(--line)); color: var(--err); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+  .warn.on { display: block; }
+  footer { color: var(--faint); font-size: 12.5px; padding: 24px 0 40px; border-top: 1px solid var(--line); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--accent); color: var(--accent-ink); padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: 13px; opacity: 0; transition: .2s; pointer-events: none; }
+  .toast.on { opacity: 1; transform: translateX(-50%); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va">
+      <span class="brand-mark">N4</span>
+      <span><b>Note 4 voice assistant</b><span data-i18n="brandSub">Setup wizard</span></span>
+    </a>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-ui="en" aria-pressed="true">EN</button>
+      <button type="button" data-ui="pl" aria-pressed="false">PL</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <h1 data-i18n="heroTitle">Set up your Note 4 in a few minutes</h1>
+    <p data-i18n="heroText">Pick the look, the language and what the screen should show. You get the ESPHome config to flash and the Home Assistant automations, ready to paste.</p>
+    <div class="private"><span aria-hidden="true">●</span><span data-i18n="private">Everything happens in your browser. Nothing you type is sent anywhere.</span></div>
+  </div>
+
+  <div class="layout">
+    <main>
+      <!-- 1 Device -->
+      <section class="step" id="s-device">
+        <div class="step-head"><span class="num">1</span><h2 data-i18n="s1">The device</h2></div>
+        <p class="lead" data-i18n="s1lead">How it is named in ESPHome and Home Assistant, and where it stands.</p>
+        <div class="grid">
+          <label class="f"><span class="t" data-i18n="fFriendly">Name in Home Assistant</span>
+            <input type="text" id="friendly" value="Note 4 Voice" maxlength="40">
+            <span class="h" data-i18n="fFriendlyH">Entities are named after it, e.g. sensor.note_4_voice_battery.</span></label>
+          <label class="f" id="f-name"><span class="t" data-i18n="fName">ESPHome name</span>
+            <input type="text" id="name" class="mono" value="note-4-voice" maxlength="31" spellcheck="false">
+            <span class="h" data-i18n="fNameH">Lower case, digits and dashes. Changing it later re-creates every entity.</span>
+            <span class="e" data-i18n="eName">Use 1-31 characters: a-z, 0-9 and -.</span></label>
+          <label class="f"><span class="t" data-i18n="fRoom">Room</span>
+            <input type="text" id="room" value="Kitchen" maxlength="24">
+            <span class="h" data-i18n="fRoomH">Shown on the page of the day.</span></label>
+          <label class="f"><span class="t" data-i18n="fLang">Screen language</span>
+            <select id="lang">
+              <option value="en">English</option><option value="pl">Polski</option><option value="de">Deutsch</option>
+              <option value="nl">Nederlands</option><option value="fr">Français</option><option value="es">Español</option>
+            </select>
+            <span class="h" data-i18n="fLangH">Everything drawn on the screen. What the assistant says is set by your Assist pipeline.</span></label>
+          <label class="f full"><span class="t" data-i18n="fTz">Time zone</span>
+            <select id="tz"></select>
+            <span class="h" data-i18n="fTzH">Keeps the clock right after a reboot, before Home Assistant connects.</span></label>
+        </div>
+        <details class="more">
+          <summary data-i18n="wifi">Wi-Fi (optional)</summary>
+          <div class="grid">
+            <label class="f"><span class="t" data-i18n="fSsid">Network name</span><input type="text" id="ssid" autocomplete="off" spellcheck="false"></label>
+            <label class="f"><span class="t" data-i18n="fPass">Password</span><input type="password" id="pass" autocomplete="off"></label>
+            <p class="h full" style="margin:0;color:var(--faint);font-size:12.5px" data-i18n="wifiH">Only written into your secrets.yaml, here in the browser. Leave empty to fill it in yourself.</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- 2 Look -->
+      <section class="step" id="s-look">
+        <div class="step-head"><span class="num">2</span><h2 data-i18n="s2">The look</h2></div>
+        <p class="lead" data-i18n="s2lead">The skin it starts with. You can switch skins any time from Home Assistant; untick the ones you will never use to save flash and build time.</p>
+        <div class="skins" id="skins"></div>
+      </section>
+
+      <!-- 3 Home Assistant -->
+      <section class="step" id="s-ha">
+        <div class="step-head"><span class="num">3</span><h2 data-i18n="s3">What the screen shows</h2></div>
+        <p class="lead" data-i18n="s3lead">The device only draws; Home Assistant feeds it through four blueprints. Turn on the ones you want and fill in your entity IDs (Settings → Entities). One per line.</p>
+
+        <div class="grid" style="margin-bottom:16px">
+          <label class="f" id="f-weather"><span class="t" data-i18n="fWeather">Weather entity</span>
+            <input type="text" id="weather" class="mono" value="weather.forecast_home" spellcheck="false">
+            <span class="h" data-i18n="fWeatherH">Weather now on the page of the day, and tomorrow's forecast.</span>
+            <span class="e" data-i18n="eWeather">A weather entity, e.g. weather.forecast_home.</span></label>
+        </div>
+
+        <div class="bp" id="bp-forecast">
+          <div class="bp-head"><div class="txt"><b data-i18n="bpForecast">Tomorrow's forecast</b><small data-i18n="bpForecastH">Hourly temperature and rain, high and low, sunrise and sunset. Uses the weather entity above.</small></div>
+            <label class="switch"><input type="checkbox" data-bp="forecast" checked><i></i><span class="sr">on</span></label></div>
+        </div>
+
+        <div class="bp" id="bp-calendar">
+          <div class="bp-head"><div class="txt"><b data-i18n="bpCal">Today's events</b><small data-i18n="bpCalH">The day timeline and the "next" line.</small></div>
+            <label class="switch"><input type="checkbox" data-bp="calendar" checked><i></i><span class="sr">on</span></label></div>
+          <div class="bp-body">
+            <label class="f" data-dom="calendar" data-req="1"><span class="t" data-i18n="fCalendars">Calendars</span>
+              <textarea id="calendars" spellcheck="false" placeholder="calendar.family"></textarea>
+              <span class="e"></span></label>
+          </div>
+        </div>
+
+        <div class="bp" id="bp-now">
+          <div class="bp-head"><div class="txt"><b data-i18n="bpNow">The "Now" card</b><small data-i18n="bpNowH">The one thing that matters: an alarm, a window open too long, a weather warning, a new school grade... else a one-sentence brief of the day.</small></div>
+            <label class="switch"><input type="checkbox" data-bp="now" checked><i></i><span class="sr">on</span></label></div>
+          <div class="bp-body">
+            <div class="grid">
+              <label class="f" data-dom="binary_sensor"><span class="t" data-i18n="fAlarms">Alarm sensors</span>
+                <textarea id="alarms" spellcheck="false" placeholder="binary_sensor.smoke_hall"></textarea>
+                <span class="h" data-i18n="fAlarmsH">Smoke, gas, CO, leak: shown in negative, page of the day forced up.</span><span class="e"></span></label>
+              <label class="f" data-dom="binary_sensor"><span class="t" data-i18n="fWindows">Windows and doors</span>
+                <textarea id="windows" spellcheck="false" placeholder="binary_sensor.bedroom_window"></textarea><span class="e"></span></label>
+              <label class="f"><span class="t" data-i18n="fWinMin">Open for at least (min)</span><input type="number" id="winmin" min="1" max="120" value="10"></label>
+              <label class="f" data-dom="binary_sensor"><span class="t" data-i18n="fWarn">Weather warnings</span>
+                <textarea id="warnings" spellcheck="false" placeholder="binary_sensor.meteoalarm"></textarea><span class="e"></span></label>
+              <label class="f" data-dom="vacuum"><span class="t" data-i18n="fVac">Vacuums</span>
+                <textarea id="vacuums" spellcheck="false" placeholder="vacuum.roborock"></textarea><span class="e"></span></label>
+              <label class="f" data-dom="plant"><span class="t" data-i18n="fPlants">Plants</span>
+                <textarea id="plants" spellcheck="false" placeholder="plant.monstera"></textarea><span class="e"></span></label>
+              <label class="f" data-dom="event"><span class="t" data-i18n="fEvents">Event entities</span>
+                <textarea id="events" spellcheck="false" placeholder="event.school_new_grade"></textarea>
+                <span class="h" data-i18n="fEventsH">A new school grade, a delivery...: shown for a few hours after it fires.</span><span class="e"></span></label>
+              <label class="f"><span class="t" data-i18n="fEvHours">Show events for (h)</span><input type="number" id="evhours" min="1" max="24" value="3"></label>
+            </div>
+            <details class="more">
+              <summary data-i18n="brief">AI brief of the day (optional)</summary>
+              <div class="grid">
+                <label class="f" data-dom="ai_task"><span class="t" data-i18n="fAi">AI Task entity</span>
+                  <input type="text" id="aitask" class="mono" spellcheck="false" placeholder="ai_task.google_ai_task"><span class="e"></span></label>
+                <label class="f" data-dom="input_text"><span class="t" data-i18n="fHelper">Text helper</span>
+                  <input type="text" id="helper" class="mono" spellcheck="false" placeholder="input_text.note4_brief">
+                  <span class="h" data-i18n="fHelperH">Settings → Helpers → Text, max length 255. Holds the sentence.</span><span class="e"></span></label>
+                <label class="f"><span class="t" data-i18n="fMorning">Write it at</span><input type="time" id="tmorning" value="06:30"></label>
+                <label class="f"><span class="t" data-i18n="fEvening">Tomorrow's at</span><input type="time" id="tevening" value="19:00"></label>
+                <label class="f full" data-dom="calendar"><span class="t" data-i18n="fBriefCal">Calendars it may mention</span>
+                  <textarea id="briefcal" spellcheck="false" placeholder="calendar.family"></textarea>
+                  <span class="h" data-i18n="fBriefCalH">Empty: the calendars of "Today's events".</span><span class="e"></span></label>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="bp off" id="bp-home">
+          <div class="bp-head"><div class="txt"><b data-i18n="bpHome">The house page</b><small data-i18n="bpHomeH">Up to eight cells: room temperatures, a window, the vacuum, power use...</small></div>
+            <label class="switch"><input type="checkbox" data-bp="home"><i></i><span class="sr">on</span></label></div>
+          <div class="bp-body">
+            <div class="rows" id="homerows"></div>
+            <p class="h" style="color:var(--faint);font-size:12.5px;margin:10px 0 0" data-i18n="homeH">Label optional: a temperature sensor is named after its area.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 Result -->
+      <section class="step" id="s-out">
+        <div class="step-head"><span class="num">4</span><h2 data-i18n="s4">Your files</h2></div>
+        <p class="lead" data-i18n="s4lead">Everything updates as you type.</p>
+        <div class="warn" id="warn"></div>
+        <div class="out-tabs" role="tablist" id="tabs">
+          <button type="button" role="tab" data-tab="esphome" aria-selected="true">ESPHome</button>
+          <button type="button" role="tab" data-tab="ha" aria-selected="false">Home Assistant</button>
+        </div>
+
+        <div class="panel on" id="p-esphome">
+          <ol class="how">
+            <li data-i18n="how1">In ESPHome, add a new device (any name, skip the install), open <b>Edit</b> and replace everything with the config below. On the command line, save it next to your secrets.yaml.</li>
+            <li data-i18n="how2">Add the Wi-Fi lines of <code>secrets.yaml</code> to your ESPHome secrets (<b>Secrets</b> in the top right).</li>
+            <li data-i18n="how3">Connect the Note 4 by USB and <b>Install</b>. The first build takes a while; later updates go over Wi-Fi.</li>
+            <li data-i18n="how4">Home Assistant finds the device on its own: <b>Settings → Devices</b> → <b>Configure</b>.</li>
+          </ol>
+          <div class="codebox" style="margin-bottom:14px">
+            <pre id="o-yaml"></pre>
+            <div class="acts"><button class="btn dark" data-copy="o-yaml" data-i18n="copy">Copy</button><button class="btn dark" data-dl="o-yaml" data-file="">Download</button></div>
+          </div>
+          <div class="codebox">
+            <pre id="o-secrets"></pre>
+            <div class="acts"><button class="btn dark" data-copy="o-secrets" data-i18n="copy">Copy</button><button class="btn dark" data-dl="o-secrets" data-file="secrets.yaml">Download</button></div>
+          </div>
+        </div>
+
+        <div class="panel" id="p-ha">
+          <ol class="how">
+            <li data-i18n="howHa1">For each blueprint: <b>Import</b> (opens your Home Assistant) → <b>Preview</b> → <b>Import blueprint</b>.</li>
+            <li data-i18n="howHa2">Then <b>Settings → Automations → Create automation → Create new automation</b>, the ⋮ menu → <b>Edit in YAML</b>, paste the automation and <b>Save</b>.</li>
+          </ol>
+          <div id="o-ha"></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="device" aria-label="Preview">
+        <div class="screen"><img id="preview" alt="Preview of the page of the day" width="400" height="300"></div>
+        <div class="grille" aria-hidden="true"></div>
+        <span class="led" aria-hidden="true"></span>
+        <span class="btn-round" aria-hidden="true"></span>
+      </div>
+      <p class="cap" id="cap"></p>
+      <div class="sum"><dl id="sum"></dl></div>
+    </aside>
+  </div>
+
+  <footer>
+    <span data-i18n="foot">Open source, MIT.</span>
+    <a href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va">github.com/MichalZaniewicz/esphome-zectrix-note4-va</a>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+  const REPO = "MichalZaniewicz/esphome-zectrix-note4-va";
+  const BP_BASE = `https://github.com/${REPO}/blob/main/blueprints/automation/`;
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+  // ---------------------------------------------------------------- data
+  const SKINS = [
+    { id: "atlas", en: "Flagship. Calm type, 16 greys.", pl: "Flagowa. Spokojna typografia, 16 odcieni szarości." },
+    { id: "paper", en: "Serif, like a morning paper.", pl: "Szeryfowa, jak poranna gazeta." },
+    { id: "swiss", en: "Huge numerals, strict grid.", pl: "Ogromne cyfry, ścisła siatka." },
+    { id: "instrument", en: "A lab instrument, monospace.", pl: "Przyrząd pomiarowy, monospace." },
+    { id: "tiles", en: "Rounded tiles, friendly.", pl: "Zaokrąglone kafelki, przyjazna." },
+    { id: "poster", en: "Bold shapes, poster style.", pl: "Mocne kształty, plakat." },
+    { id: "dial", en: "Analog clock and dials.", pl: "Zegar analogowy i tarcze." },
+    { id: "pixel", en: "Retro pixel font.", pl: "Retro, pikselowa czcionka." },
+    { id: "quiet", en: "Minimal, elegant serif.", pl: "Minimalna, elegancka szeryfowa." },
+  ];
+  const ROOMS = { en: "Kitchen", pl: "Kuchnia", de: "Küche", nl: "Keuken", fr: "Cuisine", es: "Cocina" };
+  // POSIX TZ strings; the device needs these, not IANA names.
+  const TZ = [
+    ["Europe/Warsaw", "Central Europe: Warsaw, Berlin, Paris, Madrid, Rome, Amsterdam", "CET-1CEST,M3.5.0,M10.5.0/3",
+      ["Europe/Berlin", "Europe/Paris", "Europe/Madrid", "Europe/Rome", "Europe/Amsterdam", "Europe/Brussels", "Europe/Vienna", "Europe/Prague", "Europe/Stockholm", "Europe/Oslo", "Europe/Copenhagen", "Europe/Zurich", "Europe/Budapest", "Europe/Bratislava", "Europe/Ljubljana", "Europe/Zagreb", "Europe/Belgrade", "Europe/Luxembourg"]],
+    ["Europe/London", "UK, Ireland: London, Dublin", "GMT0BST,M3.5.0/1,M10.5.0", ["Europe/Dublin"]],
+    ["Europe/Lisbon", "Portugal, Canary Islands", "WET0WEST,M3.5.0/1,M10.5.0", ["Atlantic/Canary"]],
+    ["Europe/Helsinki", "Eastern Europe: Helsinki, Kyiv, Athens, Bucharest", "EET-2EEST,M3.5.0/3,M10.5.0/4",
+      ["Europe/Kyiv", "Europe/Kiev", "Europe/Athens", "Europe/Bucharest", "Europe/Sofia", "Europe/Riga", "Europe/Vilnius", "Europe/Tallinn"]],
+    ["Europe/Istanbul", "Turkey: Istanbul", "<+03>-3", []],
+    ["Europe/Moscow", "Moscow", "MSK-3", []],
+    ["America/New_York", "US Eastern: New York, Toronto", "EST5EDT,M3.2.0,M11.1.0", ["America/Toronto", "America/Detroit"]],
+    ["America/Chicago", "US Central: Chicago", "CST6CDT,M3.2.0,M11.1.0", ["America/Winnipeg"]],
+    ["America/Denver", "US Mountain: Denver", "MST7MDT,M3.2.0,M11.1.0", ["America/Edmonton"]],
+    ["America/Phoenix", "Arizona", "MST7", []],
+    ["America/Los_Angeles", "US Pacific: Los Angeles, Vancouver", "PST8PDT,M3.2.0,M11.1.0", ["America/Vancouver"]],
+    ["America/Halifax", "Atlantic: Halifax", "AST4ADT,M3.2.0,M11.1.0", []],
+    ["America/Mexico_City", "Mexico City", "CST6", []],
+    ["America/Sao_Paulo", "Brazil: São Paulo", "<-03>3", []],
+    ["Asia/Kolkata", "India", "IST-5:30", ["Asia/Calcutta"]],
+    ["Asia/Shanghai", "China, Singapore, Perth", "CST-8", ["Asia/Singapore", "Asia/Hong_Kong", "Australia/Perth"]],
+    ["Asia/Tokyo", "Japan, Korea", "JST-9", ["Asia/Seoul"]],
+    ["Australia/Sydney", "Australia East: Sydney, Melbourne", "AEST-10AEDT,M10.1.0,M4.1.0/3", ["Australia/Melbourne", "Australia/Canberra", "Australia/Hobart"]],
+    ["Australia/Brisbane", "Queensland", "AEST-10", []],
+    ["Pacific/Auckland", "New Zealand", "NZST-12NZDT,M9.5.0,M4.1.0/3", []],
+    ["UTC", "UTC", "UTC0", ["Etc/UTC"]],
+  ];
+
+  // ---------------------------------------------------------------- UI text
+  const T = {
+    en: {
+      brandSub: "Setup wizard", heroTitle: "Set up your Note 4 in a few minutes",
+      heroText: "Pick the look, the language and what the screen should show. You get the ESPHome config to flash and the Home Assistant automations, ready to paste.",
+      private: "Everything happens in your browser. Nothing you type is sent anywhere.",
+      s1: "The device", s1lead: "How it is named in ESPHome and Home Assistant, and where it stands.",
+      fFriendly: "Name in Home Assistant", fFriendlyH: "Entities are named after it, e.g. sensor.note_4_voice_battery.",
+      fName: "ESPHome name", fNameH: "Lower case, digits and dashes. Changing it later re-creates every entity.",
+      eName: "Use 1-31 characters: a-z, 0-9 and -.", fRoom: "Room", fRoomH: "Shown on the page of the day.",
+      fLang: "Screen language", fLangH: "Everything drawn on the screen. What the assistant says is set by your Assist pipeline.",
+      fTz: "Time zone", fTzH: "Keeps the clock right after a reboot, before Home Assistant connects.",
+      wifi: "Wi-Fi (optional)", fSsid: "Network name", fPass: "Password",
+      wifiH: "Only written into your secrets.yaml, here in the browser. Leave empty to fill it in yourself.",
+      s2: "The look", s2lead: "The skin it starts with. You can switch skins any time from Home Assistant; untick the ones you will never use to save flash and build time.",
+      include: "Include", start: "Start",
+      s3: "What the screen shows", s3lead: "The device only draws; Home Assistant feeds it through four blueprints. Turn on the ones you want and fill in your entity IDs (Settings → Entities). One per line.",
+      fWeather: "Weather entity", fWeatherH: "Weather now on the page of the day, and tomorrow's forecast.", eWeather: "A weather entity, e.g. weather.forecast_home.",
+      bpForecast: "Tomorrow's forecast", bpForecastH: "Hourly temperature and rain, high and low, sunrise and sunset. Uses the weather entity above.",
+      bpCal: "Today's events", bpCalH: "The day timeline and the \"next\" line.", fCalendars: "Calendars",
+      bpNow: "The \"Now\" card", bpNowH: "The one thing that matters: an alarm, a window open too long, a weather warning, a new school grade... else a one-sentence brief of the day.",
+      fAlarms: "Alarm sensors", fAlarmsH: "Smoke, gas, CO, leak: shown in negative, page of the day forced up.",
+      fWindows: "Windows and doors", fWinMin: "Open for at least (min)", fWarn: "Weather warnings", fVac: "Vacuums", fPlants: "Plants",
+      fEvents: "Event entities", fEventsH: "A new school grade, a delivery...: shown for a few hours after it fires.", fEvHours: "Show events for (h)",
+      brief: "AI brief of the day (optional)", fAi: "AI Task entity", fHelper: "Text helper", fHelperH: "Settings → Helpers → Text, max length 255. Holds the sentence.",
+      fMorning: "Write it at", fEvening: "Tomorrow's at", fBriefCal: "Calendars it may mention", fBriefCalH: "Empty: the calendars of \"Today's events\".",
+      bpHome: "The house page", bpHomeH: "Up to eight cells: room temperatures, a window, the vacuum, power use...",
+      homeH: "Label optional: a temperature sensor is named after its area.", entity: "Entity", label: "Label",
+      s4: "Your files", s4lead: "Everything updates as you type.",
+      how1: "In ESPHome, add a new device (any name, skip the install), open <b>Edit</b> and replace everything with the config below. On the command line, save it next to your secrets.yaml.",
+      how2: "Add the Wi-Fi lines of <code>secrets.yaml</code> to your ESPHome secrets (<b>Secrets</b> in the top right).",
+      how3: "Connect the Note 4 by USB and <b>Install</b>. The first build takes a while; later updates go over Wi-Fi.",
+      how4: "Home Assistant finds the device on its own: <b>Settings → Devices</b> → <b>Configure</b>.",
+      howHa1: "For each blueprint: <b>Import</b> (opens your Home Assistant) → <b>Preview</b> → <b>Import blueprint</b>.",
+      howHa2: "Then <b>Settings → Automations → Create automation → Create new automation</b>, the ⋮ menu → <b>Edit in YAML</b>, paste the automation and <b>Save</b>.",
+      copy: "Copy", download: "Download", copied: "Copied", importBp: "Import blueprint", noneBp: "No blueprint turned on.",
+      fixFirst: "Fix the fields marked in red first: the files below would not work as they are.",
+      eDomain: (d) => `One ${d}.* entity ID per line, e.g. ${d}.example.`, eRequired: "Needs at least one.",
+      foot: "Open source, MIT.", cap: (s, l) => `Page of the day · ${s} · ${l}`,
+      sumName: "ESPHome", sumHa: "In HA", sumSkins: "Skins", sumBp: "Automations", sumTz: "Time zone",
+      alias: { forecast: "tomorrow's forecast", calendar: "today's events", now: "the \"Now\" card", home: "the house page" },
+      bpDesc: { forecast: "Tomorrow's forecast for the forecast screen.", calendar: "Today's events for the day timeline.", now: "The one thing that matters, on the \"Now\" card.", home: "The cells of the house page." },
+    },
+    pl: {
+      brandSub: "Kreator konfiguracji", heroTitle: "Skonfiguruj Note 4 w kilka minut",
+      heroText: "Wybierz wygląd, język i to, co ma pokazywać ekran. Dostaniesz konfigurację ESPHome do wgrania i automatyzacje Home Assistant gotowe do wklejenia.",
+      private: "Wszystko dzieje się w przeglądarce. Nic z tego, co wpiszesz, nie jest nigdzie wysyłane.",
+      s1: "Urządzenie", s1lead: "Jak nazywa się w ESPHome i Home Assistant i gdzie stoi.",
+      fFriendly: "Nazwa w Home Assistant", fFriendlyH: "Od niej biorą nazwy encje, np. sensor.note_4_voice_battery.",
+      fName: "Nazwa w ESPHome", fNameH: "Małe litery, cyfry i myślniki. Zmiana później tworzy wszystkie encje od nowa.",
+      eName: "1-31 znaków: a-z, 0-9 i -.", fRoom: "Pokój", fRoomH: "Widoczny na stronie dnia.",
+      fLang: "Język ekranu", fLangH: "Wszystko, co rysuje ekran. To, co mówi asystent, ustawia potok Assist.",
+      fTz: "Strefa czasowa", fTzH: "Żeby zegar był dobry od razu po restarcie, zanim połączy się Home Assistant.",
+      wifi: "Wi-Fi (opcjonalnie)", fSsid: "Nazwa sieci", fPass: "Hasło",
+      wifiH: "Trafia tylko do Twojego secrets.yaml, tu w przeglądarce. Zostaw puste, żeby wpisać samemu.",
+      s2: "Wygląd", s2lead: "Skórka na start. Zmienisz ją w każdej chwili z Home Assistant; odznacz te, których nie użyjesz, żeby oszczędzić pamięć i czas kompilacji.",
+      include: "Wgraj", start: "Start",
+      s3: "Co pokazuje ekran", s3lead: "Urządzenie tylko rysuje; dane daje mu Home Assistant przez cztery blueprinty. Włącz te, które chcesz, i wpisz identyfikatory encji (Ustawienia → Encje). Jeden w linii.",
+      fWeather: "Encja pogody", fWeatherH: "Pogoda teraz na stronie dnia i prognoza na jutro.", eWeather: "Encja pogody, np. weather.forecast_home.",
+      bpForecast: "Prognoza na jutro", bpForecastH: "Temperatura i opady co godzinę, maksimum i minimum, wschód i zachód. Bierze encję pogody wyżej.",
+      bpCal: "Wydarzenia na dziś", bpCalH: "Oś dnia i linia „następne”.", fCalendars: "Kalendarze",
+      bpNow: "Karta „Teraz”", bpNowH: "Jedna rzecz, która się liczy: alarm, okno otwarte za długo, ostrzeżenie pogodowe, nowa ocena w szkole... a jak nic, jedno zdanie o dniu.",
+      fAlarms: "Czujniki alarmowe", fAlarmsH: "Dym, gaz, CO, zalanie: w negatywie, z wymuszoną stroną dnia.",
+      fWindows: "Okna i drzwi", fWinMin: "Otwarte co najmniej (min)", fWarn: "Ostrzeżenia pogodowe", fVac: "Odkurzacze", fPlants: "Rośliny",
+      fEvents: "Encje zdarzeń", fEventsH: "Nowa ocena, przesyłka...: widoczne przez kilka godzin.", fEvHours: "Pokazuj zdarzenia przez (h)",
+      brief: "Zdanie o dniu od AI (opcjonalnie)", fAi: "Encja AI Task", fHelper: "Pomocnik tekstowy", fHelperH: "Ustawienia → Pomocnicy → Tekst, długość 255. Trzyma zdanie.",
+      fMorning: "Pisz o", fEvening: "O jutrze o", fBriefCal: "Kalendarze, o których może pisać", fBriefCalH: "Puste: kalendarze z „Wydarzeń na dziś”.",
+      bpHome: "Strona „Dom”", bpHomeH: "Do ośmiu kafelków: temperatury w pokojach, okno, odkurzacz, zużycie prądu...",
+      homeH: "Etykieta opcjonalna: czujnik temperatury dostaje nazwę obszaru.", entity: "Encja", label: "Etykieta",
+      s4: "Twoje pliki", s4lead: "Wszystko aktualizuje się na bieżąco.",
+      how1: "W ESPHome dodaj nowe urządzenie (dowolna nazwa, instalację pomiń), otwórz <b>Edit</b> i zastąp całość konfiguracją poniżej. W wierszu poleceń zapisz ją obok swojego secrets.yaml.",
+      how2: "Dopisz linie Wi-Fi z <code>secrets.yaml</code> do sekretów ESPHome (<b>Secrets</b> w prawym górnym rogu).",
+      how3: "Podłącz Note 4 przez USB i kliknij <b>Install</b>. Pierwsza kompilacja trwa chwilę; kolejne aktualizacje idą przez Wi-Fi.",
+      how4: "Home Assistant sam znajdzie urządzenie: <b>Ustawienia → Urządzenia</b> → <b>Konfiguruj</b>.",
+      howHa1: "Dla każdego blueprintu: <b>Importuj</b> (otwiera Twój Home Assistant) → <b>Podgląd</b> → <b>Importuj blueprint</b>.",
+      howHa2: "Potem <b>Ustawienia → Automatyzacje → Utwórz automatyzację → Nowa automatyzacja</b>, menu ⋮ → <b>Edytuj w YAML</b>, wklej automatyzację i <b>Zapisz</b>.",
+      copy: "Kopiuj", download: "Pobierz", copied: "Skopiowano", importBp: "Importuj blueprint", noneBp: "Żaden blueprint nie jest włączony.",
+      fixFirst: "Najpierw popraw pola zaznaczone na czerwono: pliki poniżej nie zadziałają w tej postaci.",
+      eDomain: (d) => `Jedna encja ${d}.* w linii, np. ${d}.przyklad.`, eRequired: "Potrzebna co najmniej jedna.",
+      foot: "Open source, MIT.", cap: (s, l) => `Strona dnia · ${s} · ${l}`,
+      sumName: "ESPHome", sumHa: "W HA", sumSkins: "Skórki", sumBp: "Automatyzacje", sumTz: "Strefa",
+      alias: { forecast: "prognoza na jutro", calendar: "wydarzenia na dziś", now: "karta „Teraz”", home: "strona „Dom”" },
+      bpDesc: { forecast: "Prognoza na jutro na ekran prognozy.", calendar: "Wydarzenia na dziś na oś dnia.", now: "Jedna ważna rzecz na karcie „Teraz”.", home: "Kafelki strony „Dom”." },
+    },
+  };
+  let ui = "en";
+  const t = (k) => T[ui][k];
+
+  // ---------------------------------------------------------------- helpers
+  const TRANS = { "ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z", "ä": "a", "ö": "o", "ü": "u", "ß": "ss", "é": "e", "è": "e", "ê": "e", "ë": "e", "à": "a", "â": "a", "î": "i", "ï": "i", "ô": "o", "û": "u", "ù": "u", "ç": "c", "ñ": "n", "á": "a", "í": "i", "ú": "u" };
+  const fold = (s) => s.toLowerCase().replace(/[^\u0000-\u007f]/g, (c) => TRANS[c] || "");
+  const slug = (s, sep) => fold(s).replace(/[^a-z0-9]+/g, sep).replace(new RegExp(`^\\${sep}+|\\${sep}+$`, "g"), "");
+  const q = (s) => JSON.stringify(String(s)); // a YAML double-quoted scalar
+  const lines = (id) => ($("#" + id).value || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  const ENT = /^[a-z_]+\.[a-z0-9_]+$/;
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  function list(key, items, indent) {
+    const pad = " ".repeat(indent);
+    if (!items.length) return "";
+    return `${pad}${key}:\n` + items.map((x) => `${pad}  - ${x}`).join("\n") + "\n";
+  }
+
+  // ---------------------------------------------------------------- build the page
+  function buildTz() {
+    const sel = $("#tz");
+    sel.innerHTML = TZ.map(([id, label, posix]) => `<option value="${posix}" data-id="${id}">${label}</option>`).join("");
+    let here = "";
+    try { here = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* older browser */ }
+    const hit = TZ.find(([id, , , alias]) => id === here || alias.includes(here)) || TZ[0];
+    sel.value = hit[2];
+  }
+
+  function buildSkins() {
+    $("#skins").innerHTML = SKINS.map((s, i) => `
+      <div class="skin${i === 0 ? " sel" : ""}" data-skin="${s.id}" tabindex="0" role="radio" aria-checked="${i === 0}">
+        <img alt="${s.id}" loading="lazy" width="400" height="300">
+        <div class="nm"><span>${s.id}</span><span class="badge"${i === 0 ? "" : " hidden"}>${t("start")}</span></div>
+        <div class="ds" data-desc></div>
+        <label class="inc"><input type="checkbox" data-inc="${s.id}" checked><span data-inc-t>${t("include")}</span></label>
+      </div>`).join("");
+    $$(".skin").forEach((el) => {
+      const pick = (e) => {
+        if (e.target.closest(".inc")) return;
+        $$(".skin").forEach((o) => { o.classList.remove("sel"); o.setAttribute("aria-checked", "false"); o.querySelector(".badge").hidden = true; });
+        el.classList.add("sel"); el.setAttribute("aria-checked", "true"); el.querySelector(".badge").hidden = false;
+        el.querySelector("[data-inc]").checked = true;
+        update();
+      };
+      el.addEventListener("click", pick);
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
+    });
+    $$("[data-inc]").forEach((c) => c.addEventListener("change", () => {
+      // The starting skin is always compiled in.
+      if (!c.checked && c.closest(".skin").classList.contains("sel")) c.checked = true;
+      update();
+    }));
+  }
+
+  function buildHomeRows() {
+    const box = $("#homerows");
+    box.innerHTML = Array.from({ length: 8 }, (_, i) => `
+      <div class="row2">
+        <label class="f" data-dom="*"><span class="t sr">${t("entity")} ${i + 1}</span><input type="text" class="mono" data-home-e="${i}" spellcheck="false" placeholder="${["sensor.living_room_temperature", "sensor.bedroom_temperature", "binary_sensor.kitchen_window", "vacuum.roborock", "", "", "", ""][i]}"><span class="e"></span></label>
+        <label class="f"><span class="t sr">${t("label")} ${i + 1}</span><input type="text" data-home-l="${i}" placeholder="${t("label")}"></label>
+      </div>`).join("");
+  }
+
+  function applyUi() {
+    document.documentElement.lang = ui;
+    $$("[data-ui]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ui === ui)));
+    $$("[data-i18n]").forEach((el) => {
+      const v = T[ui][el.dataset.i18n];
+      if (typeof v === "string") el.innerHTML = v;
+    });
+    $$("[data-dl]").forEach((b) => (b.textContent = t("download")));
+    $$("[data-inc-t]").forEach((s) => (s.textContent = t("include")));
+    $$(".skin .badge").forEach((s) => (s.textContent = t("start")));
+    $$(".skin").forEach((el) => (el.querySelector("[data-desc]").textContent = SKINS.find((s) => s.id === el.dataset.skin)[ui]));
+    $$("[data-home-l]").forEach((i) => (i.placeholder = t("label")));
+    update();
+  }
+
+  // ---------------------------------------------------------------- state
+  let nameTouched = false, roomTouched = false;
+  function read() {
+    const skinEl = $(".skin.sel");
+    const st = {
+      friendly: $("#friendly").value.trim() || "Note 4 Voice",
+      name: $("#name").value.trim(),
+      room: $("#room").value.trim() || ROOMS[$("#lang").value],
+      lang: $("#lang").value,
+      tz: $("#tz").value,
+      tzLabel: $("#tz").selectedOptions[0]?.textContent || "",
+      ssid: $("#ssid").value, pass: $("#pass").value,
+      skin: skinEl ? skinEl.dataset.skin : "atlas",
+      include: $$("[data-inc]").filter((c) => c.checked).map((c) => c.dataset.inc),
+      weather: $("#weather").value.trim(),
+      bp: Object.fromEntries($$("[data-bp]").map((c) => [c.dataset.bp, c.checked])),
+    };
+    st.devName = st.name.replace(/-/g, "_");
+    st.haSlug = slug(st.friendly, "_") || "note_4_voice";
+    st.online = `sensor.${st.haSlug}_battery`;
+    return st;
+  }
+
+  function validate(st) {
+    let ok = true;
+    const nameOk = /^[a-z0-9-]{1,31}$/.test(st.name);
+    $("#f-name").classList.toggle("bad", !nameOk);
+    ok = ok && nameOk;
+    const wOk = /^weather\.[a-z0-9_]+$/.test(st.weather);
+    $("#f-weather").classList.toggle("bad", !wOk);
+    ok = ok && wOk;
+    $$("[data-dom]").forEach((f) => {
+      const bp = f.closest(".bp");
+      const active = !bp || !bp.classList.contains("off");
+      const input = f.querySelector("textarea, input");
+      const vals = (input.value || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+      const dom = f.dataset.dom;
+      let msg = "";
+      if (active) {
+        if (f.dataset.req && !vals.length) msg = t("eRequired");
+        else if (vals.some((v) => !ENT.test(v) || (dom !== "*" && !v.startsWith(dom + ".")))) msg = t("eDomain")(dom === "*" ? "domain" : dom);
+      }
+      f.classList.toggle("bad", !!msg);
+      const e = f.querySelector(".e");
+      if (e) e.textContent = msg;
+      if (msg) ok = false;
+    });
+    return ok;
+  }
+
+  // ---------------------------------------------------------------- generators
+  function genYaml(st) {
+    const skinFiles = SKINS.filter((s) => st.include.includes(s.id)).map((s) => `      - base/skins/${s.id}.yaml`).join("\n");
+    return `# =============================================================================
+# Zectrix Note 4 voice assistant - made with the setup wizard
+# https://michalzaniewicz.github.io/esphome-zectrix-note4-va/wizard/
+#
+# The firmware core, the skins and the two custom components are pulled from
+# GitHub when you build, so this file and secrets.yaml are all you keep. After
+# an update of the core, clean the build files before installing again
+# (ESPHome: ⋮ > Clean build files) so the new version is fetched.
+# =============================================================================
+
+substitutions:
+  # Changing \`name\` re-creates every entity in Home Assistant.
+  name: ${st.name}
+  friendly_name: ${q(st.friendly)}
+
+  # The skin it starts with; switch it live with the "Skin" select in Home
+  # Assistant. It must be one of the skins listed under \`files:\` below.
+  skin: ${st.skin}
+
+  # Shown on the page of the day.
+  room: ${q(st.room)}
+
+  # Language of everything drawn on the screen (en, pl, de, nl, fr, es).
+  language: ${st.lang}
+
+  # Weather now on the page of the day.
+  weather_entity: ${st.weather}
+
+  # ${st.tzLabel}
+  timezone: ${q(st.tz)}
+
+  # Another speaker in this room for spoken replies, if any ("TTS output"
+  # select in Home Assistant). media_player.none keeps everything local.
+  external_media_player_id: media_player.none
+  tts_output_default: "This device"
+
+external_components:
+  - source: github://${REPO}@main
+    components: [zectrix_epd, note4_ui]
+    refresh: 0s
+
+packages:
+  core:
+    url: https://github.com/${REPO}
+    ref: main
+    files:
+      - base/core.yaml
+      # Each skin costs flash and build time.
+${skinFiles}
+    refresh: 0s
+`;
+  }
+
+  function genSecrets(st) {
+    return `# ESPHome secrets: add these lines to your secrets.yaml.
+wifi_ssid: ${q(st.ssid || "YOUR_WIFI_NAME")}
+wifi_password: ${q(st.pass || "YOUR_WIFI_PASSWORD")}
+`;
+  }
+
+  function head(alias, file, st) {
+    return `alias: ${q(alias)}
+description: ""
+use_blueprint:
+  path: MichalZaniewicz/${file}
+  input:
+    device_name: ${st.devName}
+    language: ${st.lang}
+${list("device_online", [st.online], 4)}`;
+  }
+
+  function genAutomations(st) {
+    const out = [];
+    const room = st.room;
+    if (st.bp.forecast) {
+      out.push({ id: "forecast", file: "note4_forecast.yaml", title: t("bpForecast"),
+        yaml: head(`Note 4 (${room}): ${T[ui].alias.forecast}`, "note4_forecast.yaml", st) + `    weather_entity: ${st.weather}\n` });
+    }
+    if (st.bp.calendar) {
+      out.push({ id: "calendar", file: "note4_calendar.yaml", title: t("bpCal"),
+        yaml: head(`Note 4 (${room}): ${T[ui].alias.calendar}`, "note4_calendar.yaml", st) + list("calendars", lines("calendars"), 4) });
+    }
+    if (st.bp.now) {
+      let y = head(`Note 4 (${room}): ${T[ui].alias.now}`, "note4_now_card.yaml", st);
+      y += list("alarm_sensors", lines("alarms"), 4);
+      y += list("window_sensors", lines("windows"), 4);
+      if (lines("windows").length) y += `    window_minutes: ${Number($("#winmin").value) || 10}\n`;
+      y += list("warning_sensors", lines("warnings"), 4);
+      y += list("vacuums", lines("vacuums"), 4);
+      y += list("plants", lines("plants"), 4);
+      y += list("event_entities", lines("events"), 4);
+      if (lines("events").length) y += `    event_hours: ${Number($("#evhours").value) || 3}\n`;
+      const ai = $("#aitask").value.trim(), helper = $("#helper").value.trim();
+      if (ai && helper) {
+        y += list("ai_task", [ai], 4) + list("brief_helper", [helper], 4);
+        y += `    brief_time: "${$("#tmorning").value || "06:30"}:00"\n`;
+        y += `    brief_evening_time: "${$("#tevening").value || "19:00"}:00"\n`;
+        const bc = lines("briefcal").length ? lines("briefcal") : (st.bp.calendar ? lines("calendars") : []);
+        y += list("brief_calendars", bc, 4);
+        y += list("brief_weather", [st.weather], 4);
+      }
+      out.push({ id: "now", file: "note4_now_card.yaml", title: t("bpNow"), yaml: y });
+    }
+    if (st.bp.home) {
+      const ents = [], labels = [];
+      for (let i = 0; i < 8; i++) {
+        const e = document.querySelector(`[data-home-e="${i}"]`).value.trim();
+        if (!e) continue;
+        ents.push(e);
+        labels.push(document.querySelector(`[data-home-l="${i}"]`).value.trim());
+      }
+      let y = head(`Note 4 (${room}): ${T[ui].alias.home}`, "note4_home.yaml", st) + list("entities", ents, 4);
+      // Labels follow the entities' order; an empty one keeps the automatic name.
+      while (labels.length && !labels[labels.length - 1]) labels.pop();
+      if (labels.length) y += list("labels", labels.map(q), 4);
+      out.push({ id: "home", file: "note4_home.yaml", title: t("bpHome"), yaml: y });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- render
+  function update() {
+    const st = read();
+    const ok = validate(st);
+    $$(".bp").forEach((b) => {
+      const c = b.querySelector("[data-bp]");
+      b.classList.toggle("off", !c.checked);
+    });
+    $$(".skin img").forEach((img) => {
+      const src = `preview/${img.closest(".skin").dataset.skin}-${st.lang}.png`;
+      if (img.getAttribute("src") !== src) img.src = src;
+    });
+    const p = `preview/${st.skin}-${st.lang}.png`;
+    if ($("#preview").getAttribute("src") !== p) $("#preview").src = p;
+    $("#cap").textContent = t("cap")(st.skin, $("#lang").selectedOptions[0].textContent);
+
+    const fileName = `${st.name || "note4-va"}.yaml`;
+    $('[data-dl="o-yaml"]').dataset.file = fileName;
+    $("#o-yaml").textContent = genYaml(st);
+    $("#o-secrets").textContent = genSecrets(st);
+    $("#warn").textContent = t("fixFirst");
+    $("#warn").classList.toggle("on", !ok);
+
+    const autos = genAutomations(st);
+    $("#o-ha").innerHTML = autos.length ? autos.map((a) => {
+      const imp = `https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=${encodeURIComponent(BP_BASE + a.file)}`;
+      return `<div class="bp-out"><h3>${esc(a.title)}</h3><p>${esc(T[ui].bpDesc[a.id])}</p>
+        <div class="line"><a class="btn primary" href="${imp}" target="_blank" rel="noopener">${t("importBp")} ↗</a></div>
+        <div class="codebox"><pre id="o-${a.id}">${esc(a.yaml)}</pre>
+        <div class="acts"><button class="btn dark" data-copy="o-${a.id}">${t("copy")}</button></div></div></div>`;
+    }).join("") : `<p class="empty">${t("noneBp")}</p>`;
+    $$("#o-ha [data-copy]").forEach(bindCopy);
+
+    $("#sum").innerHTML = [
+      [t("sumName"), st.name], [t("sumHa"), st.friendly], [t("sumTz"), st.tzLabel.split(":")[0]],
+      [t("sumSkins"), `${st.skin} (+${st.include.length - 1})`],
+      [t("sumBp"), autos.map((a) => a.title).join(", ") || "–"],
+    ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  }
+
+  // ---------------------------------------------------------------- actions
+  const toast = (msg) => { const el = $("#toast"); el.textContent = msg; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1400); };
+  function bindCopy(b) {
+    b.addEventListener("click", async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e2) { /* nothing more to try */ }
+        ta.remove();
+      }
+      toast(t("copied"));
+    });
+  }
+  function bindDownload(b) {
+    b.addEventListener("click", () => {
+      const blob = new Blob([document.getElementById(b.dataset.dl).textContent], { type: "text/yaml" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = b.dataset.file || "file.yaml";
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    });
+  }
+
+  // ---------------------------------------------------------------- start
+  $(".grille").innerHTML = "<i></i>".repeat(18);
+  buildTz();
+  buildSkins();
+  buildHomeRows();
+  try {
+    const nav = (navigator.language || "en").slice(0, 2);
+    if (nav === "pl") ui = "pl";
+    if (ROOMS[nav]) { $("#lang").value = nav; $("#room").value = ROOMS[nav]; }
+  } catch (e) { /* keep English */ }
+
+  $("#friendly").addEventListener("input", () => { if (!nameTouched) $("#name").value = slug($("#friendly").value, "-").slice(0, 31) || "note4-va"; update(); });
+  $("#name").addEventListener("input", () => { nameTouched = true; update(); });
+  $("#room").addEventListener("input", () => { roomTouched = true; update(); });
+  $("#lang").addEventListener("change", () => { if (!roomTouched) $("#room").value = ROOMS[$("#lang").value]; update(); });
+  document.addEventListener("input", (e) => { if (e.target.matches("textarea, input, select")) update(); });
+  document.addEventListener("change", (e) => { if (e.target.matches("[data-bp], select")) update(); });
+  $$("[data-ui]").forEach((b) => b.addEventListener("click", () => { ui = b.dataset.ui; buildHomeRowsKeep(); applyUi(); }));
+  $$("#tabs [role=tab]").forEach((b) => b.addEventListener("click", () => {
+    $$("#tabs [role=tab]").forEach((o) => o.setAttribute("aria-selected", String(o === b)));
+    $$(".panel").forEach((p) => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
+  }));
+  $$("[data-copy]").forEach(bindCopy);
+  $$("[data-dl]").forEach(bindDownload);
+
+  function buildHomeRowsKeep() {
+    const keep = $$("[data-home-e]").map((i, k) => [i.value, document.querySelector(`[data-home-l="${k}"]`).value]);
+    buildHomeRows();
+    keep.forEach(([e, l], k) => { document.querySelector(`[data-home-e="${k}"]`).value = e; document.querySelector(`[data-home-l="${k}"]`).value = l; });
+  }
+  applyUi();
+})();
+</script>
+</body>
+</html>
