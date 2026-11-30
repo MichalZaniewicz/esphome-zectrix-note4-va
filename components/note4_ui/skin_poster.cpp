@@ -387,7 +387,8 @@ void PosterSkin::weather_(Display &d, const Model &m) {
 // ------------------------------------------------------------------ TIMER
 void PosterSkin::timer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  wedge(d, 400, 300, 80, PI_F, PI_F * 1.5f, GREY_Q);
+  // No grey quarter in the corner here: this screen is refreshed 1-bit, where
+  // a grey fill becomes a bare outline arc that looked like a stray mark.
   text(d, f_label_, 16, 30, ink(), fit(f_label_, upper(m.timer_name), 200), Align::LEFT, paper(), 1.5f);
   const float cx = 120, cy = 156;
   ring(d, cx, cy, 96.5f, 3, ink());

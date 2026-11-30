@@ -24,6 +24,11 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 - **The battery is read at boot**, so the first page no longer shows "–" for 30 s.
 - **No-break and thin spaces are drawn as plain spaces.** School data uses them, and fonts without the glyph drew "Językangielski".
 - **Line breaks keep a number with its unit** ("4 mm", "12 km/h") as well as one-letter words with the next word (`glue_to_next`).
+- **A space is at least half an "n" wide.** Manrope and Barlow have 2 px spaces at 11-12 px, and "Język angielski" read as one word.
+- **Now card (blueprint):** an event's title drops its device's name ("Szkoła Kacpra Nowa ocena" -> "Nowa ocena"). The label already says the kind, and the long form was cut on every skin.
+- **Timer screens:**
+  - Dial: the readout no longer touches the dial's numerals.
+  - Poster: no grey corner, which became a stray outline arc on 1-bit.
 - **Atlas:**
   - A long answer steps down to 15 px before it is cut.
   - A long next-event title steps down a size before it is cut.

@@ -411,9 +411,11 @@ void DialSkin::timer_(Display &d, const Model &m) {
   fill_circle(d, cx, cy, 2.6f, paper());
 
   text(d, f_label_, (int) cx, (int) cy - 34, ink(), fit(f_label_, upper(m.timer_name), 120), Align::CENTER, paper(), 2);
-  fill_rect(d, 155, 181, 90, 30, paper());
-  stroke_rect(d, 154, 180, 92, 31, ink());
-  fixed_digits(d, f_big_, (int) cx, (int) cy + 52, ink(), strip0(mmss(m.timer_remaining)));
+  // The readout sits 12 px above where the numerals of a 10-minute dial ("4",
+  // "6") would touch its bottom corners.
+  fill_rect(d, 155, 169, 90, 30, paper());
+  stroke_rect(d, 154, 168, 92, 31, ink());
+  fixed_digits(d, f_big_, (int) cx, (int) cy + 40, ink(), strip0(mmss(m.timer_remaining)));
 
   hint(d, f_small_, Sym::UP, "+1 min", 16, 290);
   hint(d, f_small_, Sym::DOT, T.stop, 200, 290, Align::CENTER);
