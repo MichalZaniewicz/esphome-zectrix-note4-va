@@ -3,6 +3,7 @@
 // Geometry follows the HTML canvas mockups: a pixel is inside a shape when its
 // centre (x + 0.5, y + 0.5) is. No anti-aliasing (the panel is 1-bit or 16 grey).
 // Shapes are filled as horizontal runs, one Display::horizontal_line per run.
+#include <cctype>
 #include "note4_ui.h"
 
 #include <algorithm>
@@ -217,8 +218,23 @@ std::vector<std::string> wrap(Font *f, const std::string &s, int max_w) {
       i = j;
       std::string trial = line.empty() ? word : line + " " + word;
       if (!line.empty() && measure(f, trial) > max_w) {
-        out.push_back(line);
-        line = word;
+        // A one-letter word does not end a line ("a", "w", "i", "z" in
+        // Polish typography): it moves down with the word it belongs to.
+        // Runs of them too ("a w").
+        size_t cut = line.size();
+        for (;;) {
+          const size_t sp = line.rfind(' ', cut - 1);
+          if (sp == std::string::npos || cut - sp != 2 || !std::isalpha((unsigned char) line[sp + 1]))
+            break;
+          cut = sp;
+        }
+        if (cut < line.size() && cut > 0) {
+          out.push_back(line.substr(0, cut));
+          line = line.substr(cut + 1) + " " + word;
+        } else {
+          out.push_back(line);
+          line = word;
+        }
       } else {
         line = trial;
       }

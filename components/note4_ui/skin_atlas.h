@@ -24,8 +24,11 @@ struct AtlasFonts {
   Font *big{nullptr};    // 700 34, "Listening" / "One moment…"
   Font *num{nullptr};    // 700 26, times and key facts
   Font *title{nullptr};  // 700 21, sentences that matter (now card, summary, question)
+  Font *say_xl{nullptr};  // 600 46, a short answer
+  Font *say_l{nullptr};   // 600 32, an answer of a sentence or two
   // Inter
-  Font *text{nullptr};   // 500 19, the answer
+  Font *say_m{nullptr};   // 500 24, a medium answer
+  Font *text{nullptr};   // 500 19, a long answer
   Font *body{nullptr};   // 600 15, hinted
   Font *small{nullptr};  // 500 13, hinted
   Font *label{nullptr};  // 700 10, caps labels, hinted
@@ -51,6 +54,11 @@ class AtlasSkin : public Skin {
   void answer_(Display &d, const Model &m);
   void timer_(Display &d, const Model &m);
   int answer_lines_(const Model &m) const { return m.facts.empty() ? 8 : 6; }
+  struct AnswerType {
+    Font *font;
+    int size, base, pitch, lines;  // px size, first baseline, line pitch, max lines
+  };
+  AnswerType answer_type_(const Model &m) const;
   AtlasFonts f_;
 };
 

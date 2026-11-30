@@ -37,6 +37,13 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
   seen. Thinking and answer share one head (the question, a rule), so the
   answer is written into the same page; the thinking page says the current
   step in words instead of the old three-row list.
+- Atlas: the answer is set as large as it fits: 46 px for a word or two
+  ("Five."), 32 px for a sentence, 24 px for a few, 19 px for a paragraph.
+  Chosen from the whole answer, so the size does not change while typing.
+- One-letter words ("a", "w", "i", "z", and runs like "a w") no longer end a
+  line, in every wrapped text: Polish typography.
+- Atlas: secondary grey text is darker (80, was 110), and the now band's
+  detail ("6 · English") is black: grey on the grey band all but vanished.
 
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey

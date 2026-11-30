@@ -1,3 +1,4 @@
+#include <cctype>
 #include "ui_util.h"
 
 #include <algorithm>
@@ -316,9 +317,22 @@ AnswerLayout layout_answer(Font *f, const Model &m, int max_w, int max_lines) {
     for (int i = 0; i < n; i++) {
       std::string trial = line.empty() ? words[i] : line + " " + words[i];
       if (!line.empty() && measure(f, trial) > max_w) {
-        ranges.emplace_back(start, i);
-        start = i;
-        line = words[i];
+        // A one-letter word does not end a line (as in wrap()).
+        // Runs of them too ("a w").
+        int keep = i;
+        while (keep - 1 > start && words[keep - 1].size() == 1 && std::isalpha((unsigned char) words[keep - 1][0]))
+          keep--;
+        if (keep < i) {
+          ranges.emplace_back(start, keep);
+          start = keep;
+          line.clear();
+          for (int k = keep; k <= i; k++)
+            line += (k > keep ? " " : "") + words[k];
+        } else {
+          ranges.emplace_back(start, i);
+          start = i;
+          line = words[i];
+        }
       } else {
         line = trial;
       }
