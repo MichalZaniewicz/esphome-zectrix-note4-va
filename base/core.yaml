@@ -295,9 +295,6 @@ substitutions:
   answer_words_per_second: '2.6'
   answer_typing_lead_ms: '1000'
   answer_step_ms: '500'
-  # The THINK screen's last step stays at least this long before the answer
-  # replaces it (a partial refresh takes ~780 ms of that).
-  compose_step_min_ms: '1500'
 
 esphome:
   name: ${name}
@@ -1423,8 +1420,8 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
-  # When the THINK screen's last step ("composing the answer") was lit, so the
-  # answer can wait until that step has actually been seen (ui_answer).
+  # When the THINK screen's last step ("composing the answer") was lit; logged
+  # against the answer's arrival (ui_answer).
   - id: compose_step_ms
     type: uint32_t
     restore_value: false
@@ -1442,9 +1439,6 @@ script:
   - id: ui_listen
     then:
       - script.stop: ui_idle_later
-      # A previous answer still waiting out the compose step must not land on
-      # top of the new conversation.
-      - script.stop: ui_answer
       - script.stop: ui_typing
       - lambda: |-
           auto &m = id(ui).model();
@@ -1480,6 +1474,7 @@ script:
       - lambda: |-
           auto &m = id(ui).model();
           if (id(ui).screen() == note4_ui::Screen::THINK && m.pipeline_step < 2) {
+            ESP_LOGI("ui", "Composing step");
             m.pipeline_step = 2;
             id(compose_step_ms) = millis();
             id(ui).changed(true);
@@ -1494,20 +1489,14 @@ script:
       text: string
     then:
       - script.stop: ui_idle_later
-      # LET THE LAST STEP BE SEEN. The reply text often arrives a fraction of
-      # a second after "composing" was lit, while that partial refresh is
-      # still on the panel, and the answer would replace it unseen. Hold the
-      # answer until the step has been up ${compose_step_min_ms} ms. Costs
-      # nothing audible: the speaker needs about as long to start, and the
-      # typing below is timed from the reply, not from this delay.
-      - delay: !lambda |-
-          if (id(ui).screen() != note4_ui::Screen::THINK || id(ui).model().pipeline_step != 2)
-            return 0;
-          const uint32_t el = millis() - id(compose_step_ms);
-          return el >= ${compose_step_min_ms} ? 0 : ${compose_step_min_ms} - el;
+      # No hold for the "composing" step to be seen: tried (2026-11-30), and
+      # the reply was heard while the steps were still up, and on_end, finding
+      # no answer on screen yet, sent the page of the day in between.
       - lambda: |-
+          ESP_LOGI("ui", "Answer: %u ms after the composing step", (unsigned) (millis() - id(compose_step_ms)));
           auto &m = id(ui).model();
           m.answer = text;
+          m.pipeline_step = 3;  // all three steps done (the answer's tick strip)
           int words = 0;
           bool in_word = false;
           for (char c : text) {

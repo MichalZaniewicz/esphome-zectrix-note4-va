@@ -27,9 +27,12 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 - The answer goes back to the page of the day 20 s after the reply ends
   (was 60 s: long enough to look stuck).
 - The thinking screen shows all three steps with any agent: "composing the
-  answer" lights at the end of the intent too, not only when an LLM streams,
-  and stays up at least 1.5 s before the answer replaces it. Typing is timed
-  from the reply, so it stays in step with the voice.
+  answer" lights at the end of the intent too, not only when an LLM streams.
+  (Holding the answer until that step had been seen was tried and dropped:
+  the reply was heard first, and the page of the day flashed in between.)
+- Atlas: thinking and answer share one head (the question, a rule), so the
+  answer is written into the same page; the three steps stay above it as a
+  line of ticks (a ring marks a step an error answer never finished).
 
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey

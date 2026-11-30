@@ -82,7 +82,7 @@ std::vector<Rect> AtlasSkin::live_regions(Screen s, const Model &m) const {
     case Screen::LISTEN:
       return {{12, 92, 376, 120}, {296, 36, 92, 38}};
     case Screen::THINK:
-      return {{8, 108, 384, 132}};
+      return {{8, 90, 384, 124}};
     case Screen::ANSWER: {
       AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
       return typing_rects(L, 12, 376, ANS_Y, ANS_PITCH, 21, 28);
@@ -310,14 +310,41 @@ void AtlasSkin::listen_(Display &d, const Model &m) {
 }
 
 // THINKING. What was heard, then the three steps; the running one is a black bar.
+// The conversation's head, shared by THINK and ANSWER so the answer reads as
+// written into the same page: the question on top, a rule under it. With
+// `strip`, the three steps sit right of the label as one quiet line - a tick
+// for each one done, a ring for one that never finished (an error answer).
+void AtlasSkin::conv_head_(Display &d, const Model &m, bool strip) {
+  const Strings &T = *m.tr;
+  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
+  text(d, f_.body, 16, 42, K,
+       fit_phrase(f_.body, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368));
+  hline(d, 16, 384, 54, K, 2);
+  if (!strip)
+    return;
+  int x = 384;
+  for (int i = 2; i >= 0; i--) {
+    // A tracked 10 px space is too narrow to part words: "HOMEASSISTANT".
+    std::string s;
+    for (char c : upper(T.steps_short[i]))
+      s += c == ' ' ? std::string("  ") : std::string(1, c);
+    text(d, f_.label, x, 20, K, s, Align::RIGHT, paper(), 1.2f);
+    x -= measure(f_.label, s, 1.2f) + 5;
+    if (i < m.pipeline_step) {
+      thick_line(d, x - 9, 16, x - 6, 19, 1.6f, K);
+      thick_line(d, x - 6, 19, x - 1, 12, 1.6f, K);
+    } else {
+      ring(d, x - 5, 16, 3.5f, 1.2f, K);
+    }
+    x -= 9 + 12;
+  }
+}
+
 void AtlasSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_.label, 16, 22, MUTED, upper(T.heard), Align::LEFT, paper(), 1.2f);
-  auto q = wrap_phrase(f_.title, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368, 2);
-  for (size_t i = 0; i < q.size(); i++)
-    text(d, f_.title, 16, 52 + (int) i * 26, K, q[i]);
+  conv_head_(d, m, false);
   for (int i = 0; i < 3; i++) {
-    const int y = 132 + i * 38;
+    const int y = 116 + i * 40;
     const bool done = i < m.pipeline_step, active = i == m.pipeline_step;
     if (active) {
       fill_round(d, 12, y - 22, 376, 34, 10, K);
@@ -338,10 +365,7 @@ void AtlasSkin::think_(Display &d, const Model &m) {
 
 // ANSWER. The question small on top, the answer large, key facts below.
 void AtlasSkin::answer_(Display &d, const Model &m) {
-  const Strings &T = *m.tr;
-  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
-  text(d, f_.body, 16, 42, K, fit_phrase(f_.body, subst(T.quoted, m.question), 368));
-  hline(d, 16, 384, 54, K, 2);
+  conv_head_(d, m, true);
   AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
   for (size_t i = 0; i < L.lines.size(); i++)
     text(d, f_.text, ANS_X, ANS_Y + (int) i * ANS_PITCH, K, L.lines[i]);
