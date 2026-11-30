@@ -159,6 +159,10 @@ void Note4UI::loop() {
   std::vector<Rect> rects;
   Refresh mode = Refresh::FULL_MONO;
   bool full = this->dirty_full_;
+  // Grey page with partial ticks on top: the driver's ghosting guard would
+  // repaint it 1-bit, so the UI renews the grey frame itself.
+  if (!full && this->gray_live_ && this->screen_ == Screen::IDLE && this->partials_since_full_ >= GRAY_LIVE_RENEW)
+    full = true;
   if (!full) {
     if (this->skin_ != nullptr)
       rects = this->skin_->live_regions(this->screen_, this->model_);
@@ -197,6 +201,7 @@ void Note4UI::loop() {
 void Note4UI::request_(Refresh r, const std::vector<Rect> &rects) {
   this->dirty_full_ = false;
   this->dirty_live_ = false;
+  this->partials_since_full_ = r == Refresh::PARTIAL ? this->partials_since_full_ + 1 : 0;
   ESP_LOGV(TAG, "Refresh: %s, %u rect(s)", refresh_name(r), (unsigned) rects.size());
   this->refresh_(r, rects);
   uint32_t t = millis();

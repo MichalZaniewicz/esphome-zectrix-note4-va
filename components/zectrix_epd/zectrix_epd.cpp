@@ -871,9 +871,11 @@ void ZectrixEPD::setup() {
     return;
   }
   if (this->screenshot_port_ != 0) {
-    this->shot_frame_ = psram.allocate(k4bppFrameBytes);
-    if (this->shot_frame_ == nullptr)
-      ESP_LOGW(TAG, "No memory for the screenshot frame; screenshots disabled");
+    this->panel_ = psram.allocate(PANEL_WIDTH * PANEL_HEIGHT);
+    if (this->panel_ == nullptr)
+      ESP_LOGW(TAG, "No memory for the panel image; screenshots disabled");
+    else
+      std::memset(this->panel_, 15, PANEL_WIDTH * PANEL_HEIGHT);
   }
 #if CONFIG_FREERTOS_UNICORE
   const BaseType_t core = 0;
@@ -1139,12 +1141,6 @@ void ZectrixEPD::update() {
   } else {
     this->convert_1bpp_(this->tx_pending_);
   }
-  if (this->shot_frame_ != nullptr) {
-    std::memcpy(this->shot_frame_, this->tx_pending_,
-                mode == RefreshMode::FULL_GRAY ? k4bppFrameBytes : k1bppFrameBytes);
-    this->shot_mode_ = mode;
-    this->shot_valid_ = true;
-  }
   this->pending_mode_ = mode;
   this->pending_rects_ = std::move(rects);
   this->pending_valid_ = true;
@@ -1154,12 +1150,12 @@ void ZectrixEPD::update() {
 }
 
 // ---------------------------------------------------------------------------
-// Screenshot server: GET /screenshot returns the last frame sent to the panel
-// as a binary PGM (400x300, 8-bit). A 1-bit frame comes back exactly as the
-// panel got it (dither and halo included), a 16-grey frame as its 16 levels.
+// Screenshot server: GET /screenshot returns what the panel shows, as a binary
+// PGM (400x300, 8-bit): the last full frame (1-bit exactly as sent, dither and
+// halo included, or its 16 greys) with every partial window since patched in.
 
 void ZectrixEPD::loop() {
-  if (this->screenshot_port_ == 0 || this->shot_frame_ == nullptr || this->shot_server_ != nullptr)
+  if (this->screenshot_port_ == 0 || this->panel_ == nullptr || this->shot_server_ != nullptr)
     return;
   if (!network::is_connected())
     return;
@@ -1206,7 +1202,8 @@ esp_err_t ZectrixEPD::screenshot_handler_(httpd_req_t *req) {
     psram.deallocate(raw, PANEL_WIDTH * PANEL_HEIGHT);
     return e;
   }
-  uint8_t *copy = psram.allocate(k4bppFrameBytes);
+  const size_t n = PANEL_WIDTH * PANEL_HEIGHT;
+  uint8_t *copy = psram.allocate(n);
   if (copy == nullptr) {
     httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no memory");
     return ESP_FAIL;
@@ -1215,10 +1212,10 @@ esp_err_t ZectrixEPD::screenshot_handler_(httpd_req_t *req) {
   const bool valid = self->shot_valid_;
   const RefreshMode mode = self->shot_mode_;
   if (valid)
-    std::memcpy(copy, self->shot_frame_, mode == RefreshMode::FULL_GRAY ? k4bppFrameBytes : k1bppFrameBytes);
+    std::memcpy(copy, self->panel_, n);
   xSemaphoreGive(self->lock_);
   if (!valid) {
-    psram.deallocate(copy, k4bppFrameBytes);
+    psram.deallocate(copy, n);
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "nothing drawn yet");
     return ESP_FAIL;
   }
@@ -1231,23 +1228,11 @@ esp_err_t ZectrixEPD::screenshot_handler_(httpd_req_t *req) {
   static uint8_t row[PANEL_WIDTH * 10];  // static: the httpd task stack is 4 kB; one request at a time
   esp_err_t err = ESP_OK;
   for (int y0 = 0; y0 < PANEL_HEIGHT && err == ESP_OK; y0 += 10) {
-    for (int dy = 0; dy < 10; dy++) {
-      const int y = y0 + dy;
-      for (int x = 0; x < PANEL_WIDTH; x++) {
-        uint8_t v;
-        if (mode == RefreshMode::FULL_GRAY) {
-          const uint8_t b = copy[(y * PANEL_WIDTH + x) / 2];
-          v = static_cast<uint8_t>(((x & 1) ? (b & 0x0F) : (b >> 4)) * 17);
-        } else {
-          const uint8_t b = copy[y * (PANEL_WIDTH / 8) + x / 8];
-          v = (b & (0x80 >> (x & 7))) ? 255 : 0;
-        }
-        row[dy * PANEL_WIDTH + x] = v;
-      }
-    }
+    for (int i = 0; i < PANEL_WIDTH * 10; i++)
+      row[i] = static_cast<uint8_t>(copy[y0 * PANEL_WIDTH + i] * 17);
     err = httpd_resp_send_chunk(req, reinterpret_cast<const char *>(row), sizeof(row));
   }
-  psram.deallocate(copy, k4bppFrameBytes);
+  psram.deallocate(copy, n);
   httpd_resp_send_chunk(req, nullptr, 0);
   return err;
 }
@@ -1296,7 +1281,10 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
     } else if (!d->shadow_valid) {
       ESP_LOGI(TAG, "No valid mono base yet (boot or previous error); PARTIAL -> FULL_MONO");
       mode = RefreshMode::FULL_MONO;
-    } else if (this->full_refresh_every_ > 0 && this->partial_count_ >= this->full_refresh_every_) {
+    } else if (this->full_refresh_every_ > 0 && this->partial_count_ >= this->full_refresh_every_ &&
+               !(this->partial_after_gray_ && this->last_full_gray_)) {
+      // On a grey base the forced refresh must be grey too, and only the UI
+      // can draw that frame: it requests one itself (Note4UI gray_live).
       ESP_LOGI(TAG, "%u partial refreshes done; ghosting guard -> FULL_MONO", (unsigned) this->partial_count_);
       mode = RefreshMode::FULL_MONO;
     }
@@ -1354,13 +1342,15 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
         err = d->RefreshFull1bpp(frame);
         if (err == ESP_OK) {
           this->gray_base_ = false;
+          this->last_full_gray_ = false;
           this->partial_count_ = 0;
         }
         break;
       case RefreshMode::FULL_GRAY:
         err = d->RefreshFull4bpp(frame, this->partial_after_gray_);
-        // Reference: no partial until the next full 1bpp. The experiment lifts that.
+        // Reference: no partial until the next full 1bpp. partial_after_gray lifts that.
         this->gray_base_ = !(this->partial_after_gray_ && d->shadow_valid);
+        this->last_full_gray_ = err == ESP_OK;
         this->partial_count_ = 0;
         break;
       case RefreshMode::PARTIAL:
@@ -1376,6 +1366,29 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
       err = off;
   }
   const uint32_t ms = static_cast<uint32_t>((esp_timer_get_time() - start) / 1000);
+
+  // What the panel physically shows now, for the screenshot server: a grey
+  // frame, a mono frame, or a mono window patched onto whatever was there.
+  if (err == ESP_OK && this->panel_ != nullptr) {
+    xSemaphoreTake(this->lock_, portMAX_DELAY);
+    const int stride = PANEL_WIDTH / 8;
+    if (mode == RefreshMode::FULL_GRAY) {
+      for (int i = 0; i < PANEL_WIDTH * PANEL_HEIGHT; i++) {
+        const uint8_t pair = frame[i / 2];
+        this->panel_[i] = (i & 1) ? (pair & 0x0F) : (pair >> 4);
+      }
+    } else {
+      const int x0 = mode == RefreshMode::PARTIAL ? rx : 0, y0 = mode == RefreshMode::PARTIAL ? ry : 0;
+      const int x1 = mode == RefreshMode::PARTIAL ? rx + rw : PANEL_WIDTH;
+      const int y1 = mode == RefreshMode::PARTIAL ? ry + rh : PANEL_HEIGHT;
+      for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+          this->panel_[y * PANEL_WIDTH + x] = (frame[y * stride + x / 8] & (0x80 >> (x & 7))) ? 15 : 0;
+    }
+    this->shot_mode_ = mode;
+    this->shot_valid_ = true;
+    xSemaphoreGive(this->lock_);
+  }
 
   switch (mode) {
     case RefreshMode::FULL_MONO:

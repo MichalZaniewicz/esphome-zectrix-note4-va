@@ -374,8 +374,9 @@ actions:
             Write one short, friendly sentence in {{ texts[lang].language_name }} for a
             kitchen e-paper display that sums up {{ 'tomorrow' if ahead | int else 'today' }}
             for the family{{ ', starting with the word for tomorrow' if ahead | int else '' }}.
-            At most 90 characters, no emoji, no quotes. Mention only what matters: the
-            first or most important event, and rain or cold if relevant. The day is
+            At most 60 characters (it fills a small card), no emoji, no quotes, and do not
+            start with the name of the day (the card already says when). Mention only what
+            matters: the first or most important event, and rain or cold if relevant. The day is
             {{ (now() + timedelta(days=ahead | int)).strftime('%A %d %B') }}. Facts:
             {{ context | join('; ') if context else 'none' }}.
         response_variable: brief

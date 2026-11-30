@@ -394,6 +394,8 @@ esphome:
       then:
         - lambda: |-
             id(ui).set_gray_enabled(id(gray16).state);
+            id(ui).set_gray_live(id(gray16).state);
+            id(epd)->set_partial_after_gray(id(gray16).state);
             id(ui_ready) = true;
             const std::string want = id(skin_select).current_option().str();
             if (!want.empty() && !id(ui).set_skin(want))
@@ -2191,13 +2193,19 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     entity_category: config
+    # Also the page of the day: drawn in 16 greys, its clock ticking as partial
+    # refreshes on top (see Note4UI::set_gray_live).
     on_turn_on:
       - lambda: |-
           id(ui).set_gray_enabled(true);
+          id(ui).set_gray_live(true);
+          id(epd)->set_partial_after_gray(true);
           if (id(ui_ready)) id(ui).changed(false);
     on_turn_off:
       - lambda: |-
           id(ui).set_gray_enabled(false);
+          id(ui).set_gray_live(false);
+          id(epd)->set_partial_after_gray(false);
           if (id(ui_ready)) id(ui).changed(false);
 
   # Exposed (not `internal:`) so an HA automation can silence a timer that is

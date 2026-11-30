@@ -81,6 +81,8 @@ inline std::vector<std::string> wrap_n(Font *f, const std::string &s, int max_w,
     if (e != '.' && e != '!' && e != '?')
       lines[n - 1] = fit(f, lines[n - 1] + "…", max_w);
   }
+  for (auto &l : lines)
+    l = fit(f, l, max_w);  // a single word wider than the box ("Poniedziałek" in pixel)
   return lines;
 }
 

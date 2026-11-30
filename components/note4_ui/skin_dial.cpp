@@ -122,12 +122,17 @@ void DialSkin::idle_(Display &d, const Model &m) {
   this->now_card_(d, m);
 
   dotted_hline(d, 236, 384, 258, ink());
+  // "07:31" -> "7:31"; and when the words do not fit, just the two times.
+  auto hm = [](const std::string &s) { return s.size() == 5 && s[0] == '0' ? s.substr(1) : s; };
   std::vector<std::string> sun;
   if (!m.fc_sunrise.empty())
-    sun.push_back(std::string(T.sunrise) + " " + m.fc_sunrise);
+    sun.push_back(std::string(T.sunrise) + " " + hm(m.fc_sunrise));
   if (!m.fc_sunset.empty())
-    sun.push_back(std::string(T.sunset) + " " + m.fc_sunset);
-  text(d, f_small_, 236, 282, ink(105), fit(f_small_, join_dot(sun), 148));
+    sun.push_back(std::string(T.sunset) + " " + hm(m.fc_sunset));
+  std::string line = join_dot(sun);
+  if (measure(f_small_, line) > 148 && !m.fc_sunrise.empty() && !m.fc_sunset.empty())
+    line = hm(m.fc_sunrise) + " – " + hm(m.fc_sunset);
+  text(d, f_small_, 236, 282, ink(105), fit(f_small_, line, 148));
 }
 
 // The "Now" card between the dotted rules (236..384, 176..258).
