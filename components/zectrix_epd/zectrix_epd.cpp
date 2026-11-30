@@ -42,10 +42,16 @@ constexpr int kWidth = PANEL_WIDTH;
 constexpr int kHeight = PANEL_HEIGHT;
 constexpr int kBwStride = kWidth / 8;
 constexpr int kNativeStride = kWidth / 4;
-// Fast B/W waveform pixel codes (macau-bus). With DDX=1 (PSR 0x8E) the 2bpp
-// code selects LUT table code+1: table 1 drives white, table 3 drives black.
-constexpr uint8_t kFastCodeWhite = 0x0;
-constexpr uint8_t kFastCodeBlack = 0x2;
+// Fast B/W waveform pixel codes. With DDX=1 (PSR 0x8E) the 2bpp code selects
+// LUT table code+1, and the fast waveform's tables are a transition map, the
+// same (old << 1) | new code the OTP partial writes (1 = white):
+//   00 black->black (table 1, a light touch), 01 black->white (table 2),
+//   10 white->black (table 3), 11 white->white (table 4, next to no drive).
+// macau-bus writes 00 for white and 10 for black; on the panel black then
+// never turns white again (a ticking digit piles up into a black block).
+inline uint8_t fast_code(uint8_t old_pixel, uint8_t new_pixel) {
+  return static_cast<uint8_t>((old_pixel << 1) | new_pixel);
+}
 constexpr size_t kMaxTransferSize = 1024;
 constexpr size_t k1bppFrameBytes = 15000;  // ZECTRIX_EPD_1BPP_FRAME_BYTES
 constexpr size_t k4bppFrameBytes = 60000;  // ZECTRIX_EPD_4BPP_FRAME_BYTES
@@ -782,7 +788,7 @@ struct Ssd2683Driver {
     return err;
   }
 
-  // Full frame as 2bpp fast-waveform codes.
+  // Full frame as 2bpp fast-waveform transition codes; the shadow is the old image.
   esp_err_t WriteFastFrame(const uint8_t *framebuffer) {
     esp_err_t err = SendCommand(0x10);
     if (err == ESP_OK)
@@ -790,12 +796,15 @@ struct Ssd2683Driver {
     std::array<uint8_t, kNativeStride> line = {};
     for (int y = 0; err == ESP_OK && y < kHeight; ++y) {
       for (int byte_x = 0; byte_x < kBwStride; ++byte_x) {
-        const uint8_t input = framebuffer[static_cast<size_t>(y) * kBwStride + byte_x];
+        const size_t at = static_cast<size_t>(y) * kBwStride + byte_x;
+        const uint8_t input = framebuffer[at];
+        const uint8_t old = shadow[at];
         for (int nibble = 0; nibble < 2; ++nibble) {
           uint8_t packed = 0;
           for (int bit = 0; bit < 4; ++bit) {
-            const uint8_t pixel = static_cast<uint8_t>((input >> (7 - (nibble * 4 + bit))) & 1U);
-            packed |= static_cast<uint8_t>((pixel ? kFastCodeWhite : kFastCodeBlack) << (6 - bit * 2));
+            const int shift = 7 - (nibble * 4 + bit);
+            const uint8_t code = fast_code((old >> shift) & 1U, (input >> shift) & 1U);
+            packed |= static_cast<uint8_t>(code << (6 - bit * 2));
           }
           line[static_cast<size_t>(byte_x) * 2 + nibble] = packed;
         }
@@ -805,8 +814,9 @@ struct Ssd2683Driver {
     return err;
   }
 
+  // Needs a trustworthy old image (shadow_valid) on a 1-bit base.
   esp_err_t RefreshFullFast1bpp(const uint8_t *framebuffer) {
-    if (!powered || !controller_ready)
+    if (!powered || !controller_ready || !shadow_valid)
       return ESP_ERR_INVALID_STATE;
     esp_err_t err = EnsureFastWaveform();
     if (err == ESP_OK)
@@ -816,59 +826,6 @@ struct Ssd2683Driver {
     if (err == ESP_OK) {
       std::memcpy(shadow, framebuffer, k1bppFrameBytes);
       shadow_valid = true;
-    } else {
-      shadow_valid = false;
-      external_waveform = 0;
-    }
-    return err;
-  }
-
-  // Drives every pixel of the 8 px aligned window straight to its colour, as
-  // the vendor driver does. Greys under the window would turn black or white,
-  // so run_job_ keeps the OTP partial on a grey base. (Tried: unchanged pixels
-  // on a blanked "hold" table 4. On the panel, black-to-white then stopped
-  // working and a ticking digit piled up into a black block.)
-  esp_err_t RefreshPartialFast1bpp(int rx, int ry, int rw, int rh, const uint8_t *pixels) {
-    if (pixels == nullptr || rx < 0 || ry < 0 || rw <= 0 || rh <= 0 || rx + rw > kWidth || ry + rh > kHeight) {
-      return ESP_ERR_INVALID_ARG;
-    }
-    const size_t source_stride = static_cast<size_t>((rw + 7) / 8);
-    if (!powered || !controller_ready || !shadow_valid)
-      return ESP_ERR_INVALID_STATE;
-    esp_err_t err = EnsureFastWaveform();
-    if (err != ESP_OK) {
-      shadow_valid = false;
-      return err;
-    }
-    const int x0 = rx & ~7;
-    const int x1 = std::min(kWidth, (rx + rw + 7) & ~7) - 1;
-    const int y0 = ry;
-    const int y1 = ry + rh - 1;
-    const int output_stride = ((x1 - x0 + 1) / 8) * 2;
-    std::array<uint8_t, kNativeStride> line = {};
-    err = SetPartialWindow(x0, y0, x1, y1);
-    if (err == ESP_OK)
-      err = SendCommand(0x10);
-    if (err == ESP_OK)
-      err = WaitBusy("fast partial RAM write");
-    for (int y = y0; err == ESP_OK && y <= y1; ++y) {
-      std::fill_n(line.begin(), output_stride, 0);
-      for (int x = x0; x <= x1; ++x) {
-        uint8_t pixel = ReadPackedBit(shadow, kBwStride, x, y);
-        if (x >= rx && x < rx + rw)
-          pixel = ReadPackedBit(pixels, source_stride, x - rx, y - ry);
-        const int relative_x = x - x0;
-        line[static_cast<size_t>(relative_x / 4)] |=
-            static_cast<uint8_t>((pixel ? kFastCodeWhite : kFastCodeBlack) << (6 - (relative_x & 3) * 2));
-      }
-      err = SendBytes(line.data(), static_cast<size_t>(output_stride));
-    }
-    if (err == ESP_OK)
-      err = TriggerExternalBatch(!internal_power_on);
-    if (err == ESP_OK) {
-      for (int y = 0; y < rh; ++y)
-        for (int x = 0; x < rw; ++x)
-          WritePackedBit(shadow, kBwStride, rx + x, ry + y, ReadPackedBit(pixels, source_stride, x, y));
     } else {
       shadow_valid = false;
       external_waveform = 0;
@@ -1422,8 +1379,8 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
   const RefreshMode requested = mode;
   const bool fast = this->fast_mono_;
   bool guard = false;  // forced clean refresh: always the OTP waveform
-  // The fast partial drives the whole window to black/white: only on a 1-bit base.
-  const bool fast_partial = fast && !this->last_full_gray_;
+  // Fast refreshes need the old image: a valid 1-bit base, not a grey page.
+  const bool fast_base = fast && d->shadow_valid && !this->last_full_gray_;
 
   if (mode == RefreshMode::PARTIAL) {
     if (this->gray_base_) {
@@ -1491,7 +1448,7 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
   if (err == ESP_OK) {
     switch (mode) {
       case RefreshMode::FULL_MONO:
-        err = (fast && !guard) ? d->RefreshFullFast1bpp(frame) : d->RefreshFull1bpp(frame);
+        err = (fast_base && !guard) ? d->RefreshFullFast1bpp(frame) : d->RefreshFull1bpp(frame);
         if (err == ESP_OK) {
           this->gray_base_ = false;
           this->last_full_gray_ = false;
@@ -1506,8 +1463,9 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
         this->partial_count_ = 0;
         break;
       case RefreshMode::PARTIAL:
-        err = fast_partial ? d->RefreshPartialFast1bpp(rx, ry, rw, rh, this->patch_)
-                   : d->RefreshPartial1bpp(rx, ry, rw, rh, this->patch_);
+        // Partials stay on the OTP waveform: a fast partial repeated every second
+        // (the listening waveform) ate the top of the title next to its window.
+        err = d->RefreshPartial1bpp(rx, ry, rw, rh, this->patch_);
         if (err == ESP_OK)
           this->partial_count_++;
         break;
@@ -1558,10 +1516,9 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "Refresh %s failed after %u ms: %s", mode_name(mode), (unsigned) ms, esp_err_to_name(err));
   } else if (mode == RefreshMode::PARTIAL) {
-    ESP_LOGI(TAG, "Refresh PARTIAL%s: %u rect(s)%s -> window x=%d y=%d w=%d h=%d, %u ms", fast_partial ? " fast" : "",
-             (unsigned) rect_count, rect_count == 0 ? " (auto)" : "", rx, ry, rw, rh, (unsigned) ms);
+    ESP_LOGI(TAG, "Refresh PARTIAL: %u rect(s)%s -> window x=%d y=%d w=%d h=%d, %u ms", (unsigned) rect_count, rect_count == 0 ? " (auto)" : "", rx, ry, rw, rh, (unsigned) ms);
   } else {
-    const bool fast_full = mode == RefreshMode::FULL_MONO && fast && !guard;
+    const bool fast_full = mode == RefreshMode::FULL_MONO && fast_base && !guard;
     ESP_LOGI(TAG, "Refresh %s%s%s%s: %u ms", mode_name(mode), fast_full ? " fast" : "",
              requested != mode ? " (requested " : "", requested != mode ? "PARTIAL)" : "", (unsigned) ms);
   }

@@ -2327,12 +2327,11 @@ switch:
           id(epd)->set_partial_after_gray(false);
           if (id(ui_ready)) id(ui).changed(false);
 
-  # FAST REFRESH (experiment). Black-and-white refreshes - the conversation
-  # screens, the timer, the clock tick - use the fast external waveform from
-  # Zectrix Lab's driver: about 0.4 s instead of 0.8 s (partial) or 1.25 s
-  # (full), with a little less contrast and more ghosting. Every few dozen
-  # partials the ghosting guard still does a clean full refresh. Grey pages
-  # are not affected.
+  # FAST REFRESH (experiment). Full black-and-white screen changes (listening
+  # -> thinking -> answer) use the fast external waveform from Zectrix Lab's
+  # driver: about 0.35-0.56 s instead of 1.25 s. Only from a 1-bit screen; the
+  # first change away from a grey page, the live updates (waveform, typing,
+  # clock, timer) and the ghosting guard keep the usual waveforms.
   - platform: template
     id: fast_refresh
     name: "Fast refresh"

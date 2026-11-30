@@ -7,14 +7,16 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
 ### Fast refresh, experimental (2026-11-30)
-- "Fast refresh" switch (config, off by default): black-and-white refreshes
-  use the fast external waveform from Zectrix Lab's driver (ported from
-  macau-bus, MIT). Measured: full 1-bit 350-560 ms instead of ~1250 ms,
-  a partial ~550 ms instead of ~780 ms.
-- A fast partial drives the whole window to black or white, so on a grey
-  base (the page of the day) the clock keeps the OTP partial. A "hold" code
-  for unchanged pixels was tried and dropped: black-to-white stopped
-  working. The ghosting guard still does a clean OTP full refresh.
+- "Fast refresh" switch (config, off by default): full black-and-white
+  screen changes use the fast external waveform from Zectrix Lab's driver
+  (ported from macau-bus, MIT), 350-560 ms instead of ~1250 ms.
+- The fast waveform's four tables are a transition map, like the OTP
+  partial: code = (old << 1) | new. The upstream driver writes 00 for white
+  and 10 for black, which never drives black back to white (on the panel a
+  ticking digit piled up into a black block). So a fast refresh needs the
+  old image and runs only from a 1-bit screen.
+- Partials stay on the OTP waveform: fast partials repeated every second
+  (the listening waveform) ate into the content next to their window.
 - The fast session (internal power on, waveform resident) closes after 5 s
   idle.
 
