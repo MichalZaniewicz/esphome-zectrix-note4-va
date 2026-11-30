@@ -431,8 +431,17 @@ actions:
             {{ {'level': 1, 'title': state_attr(plant[0], 'friendly_name') or plant[0],
                 'body': state_attr(plant[0], 'problem') or '', 'detail': '', 'icon': 'plant'} }}
           {%- elif ev.e -%}
+            {#- What happened, in words: a value with its subject (a grade: "6 ·
+                German"), else the event's message or description, else its
+                type made readable ("new_grade" -> "new grade"). -#}
+            {%- set a = states[ev.e].attributes -%}
+            {%- if a.get('value') is not none and a.get('subject') -%}
+              {%- set what = a.get('value') ~ ' · ' ~ a.get('subject') -%}
+            {%- else -%}
+              {%- set what = a.get('message') or a.get('description') or (a.get('event_type') or '') | replace('_', ' ') -%}
+            {%- endif -%}
             {{ {'level': 1, 'title': state_attr(ev.e, 'friendly_name') or ev.e,
-                'body': state_attr(ev.e, 'event_type') or '',
+                'body': what,
                 'detail': as_local(as_datetime(states(ev.e), none)).strftime('%H:%M'), 'icon': 'school'} }}
           {%- else -%}
             {%- set saved = states(brief_helper[0]) if brief_helper else '' -%}

@@ -1,0 +1,86 @@
+# Skin "atlas": the flagship. Designed on the panel itself: 16-grey pages
+# for the page of the day and the forecast, the clock ticking on white, pure
+# black and white where speed matters. Fonts are prefixed atlas_.
+#
+# Text fonts: GF_Latin_Core (every on-screen language). 16 px and smaller are
+# 1-bit so FreeType hints them onto the pixel grid.
+
+font:
+  # ---- Inter Tight ----
+  - id: atlas_clock
+    file: "gfonts://Inter Tight@500"
+    size: 96
+    bpp: 4
+    glyphs: ["0123456789:"]
+  - id: atlas_hero
+    file: "gfonts://Inter Tight@600"
+    size: 72
+    bpp: 4
+    glyphs: ["0123456789°-–+"]
+  - id: atlas_timer
+    file: "gfonts://Inter Tight@600"
+    size: 84
+    bpp: 4
+    glyphs: ["0123456789:"]
+  - id: atlas_temp
+    file: "gfonts://Inter Tight@600"
+    size: 44
+    bpp: 4
+    glyphs: ["0123456789°-–+"]
+  - id: atlas_big
+    file: "gfonts://Inter Tight@700"
+    size: 34
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_num
+    file: "gfonts://Inter Tight@700"
+    size: 26
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_title
+    file: "gfonts://Inter Tight@700"
+    size: 21
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  # ---- Inter ----
+  - id: atlas_text
+    file: "gfonts://Inter@500"
+    size: 19
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_body
+    file: "gfonts://Inter@600"
+    size: 15
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_small
+    file: "gfonts://Inter@500"
+    size: 13
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_label
+    file: "gfonts://Inter@700"
+    size: 10
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+
+esphome:
+  on_boot:
+    # After the fonts and the UI object exist, before core.yaml applies the
+    # restored "Skin" choice (-500).
+    - priority: -50
+      then:
+        - lambda: |-
+            note4_ui::AtlasFonts f;
+            f.clock = id(atlas_clock);
+            f.hero = id(atlas_hero);
+            f.timer = id(atlas_timer);
+            f.temp = id(atlas_temp);
+            f.big = id(atlas_big);
+            f.num = id(atlas_num);
+            f.title = id(atlas_title);
+            f.text = id(atlas_text);
+            f.body = id(atlas_body);
+            f.small = id(atlas_small);
+            f.label = id(atlas_label);
+            id(ui).add_skin(new note4_ui::AtlasSkin(f));
