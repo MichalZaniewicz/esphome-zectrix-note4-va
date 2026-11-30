@@ -62,9 +62,11 @@ mode: single
 max_exceeded: silent
 
 triggers:
+  # Back to a real state, not unavailable -> unknown (which is not back yet).
   - trigger: state
     entity_id: !input device_online
-    from: "unavailable"
+    from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
   - trigger: time_pattern
     minutes: "/30"
   - trigger: homeassistant
