@@ -37,6 +37,13 @@ font:
     size: 30
     bpp: 4
     glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (SwissSkin::answer_type_): swiss_say_xl,
+  # swiss_fact, swiss_say_m, swiss_i19, swiss_i15s.
+  - id: swiss_say_xl
+    file: "gfonts://Inter Tight@800"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
   - id: swiss_fc_hi
     file: "gfonts://Inter Tight@800"
     size: 104
@@ -119,6 +126,11 @@ font:
     size: 15
     bpp: 1
     glyphsets: [GF_Latin_Core]
+  - id: swiss_say_m
+    file: "gfonts://Inter@500"
+    size: 24
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
   - id: swiss_i19
     file: "gfonts://Inter@400"
     size: 19
@@ -139,6 +151,7 @@ esphome:
             f.card = id(swiss_card);
             f.question = id(swiss_question);
             f.fact = id(swiss_fact);
+            f.say_xl = id(swiss_say_xl);
             f.fc_hi = id(swiss_fc_hi);
             f.fc_lo = id(swiss_fc_lo);
             f.h26 = id(swiss_h26);
@@ -155,5 +168,6 @@ esphome:
             f.i13s = id(swiss_i13s);
             f.i14b = id(swiss_i14b);
             f.i15s = id(swiss_i15s);
+            f.say_m = id(swiss_say_m);
             f.i19 = id(swiss_i19);
             id(ui).add_skin(new note4_ui::SwissSkin(f));

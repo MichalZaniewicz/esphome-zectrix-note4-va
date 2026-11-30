@@ -1,15 +1,14 @@
 // Skin "tiles". Ported from note4-style.html (idleD, answerD, weatherD,
-// timerD). LISTEN is one big black tile with the voice in white, THINK three
-// step tiles.
+// timerD). LISTEN is one big black tile with the voice in white; THINK and
+// ANSWER share one head, the question bubble over an answer tile.
 //
 // Live regions sit on white or black only, so the answer tile is white inside
-// a grey ring (like the clock tile) instead of the mockup's flat grey 240:
+// an outline (like the clock tile) instead of the mockup's flat grey 240:
 // the line being typed is refreshed partially, in 1 bit.
 #include "skin_tiles.h"
 
+#include <algorithm>
 #include <cmath>
-
-#include "ui_util.h"
 
 namespace esphome {
 namespace note4_ui {
@@ -20,9 +19,23 @@ namespace {
 
 const Color K = ink(0);
 const Color WH = ink(255);
+// Secondary text on white: the darkest grey that still reads as grey.
+const Color SOFT = grey(80);
 const float PI_F = 3.14159265f;
 
-const int ANS_X = 26, ANS_Y = 101, ANS_PITCH = 26, ANS_W = 344, ANS_LINES = 5;
+// The answer tile: its top edge, the text inset 16 px from its inside.
+const int TILE_Y = 72, ANS_X = 28, ANS_W = 344;
+// The thinking tile's bottom, also the answer tile's least height, so a short
+// answer is written into the same frame "Thinking…" stood in.
+const int THINK_BOTTOM = 160;
+
+// mm:ss without a leading zero ("7:32"), the timer screen's readout.
+std::string m_ss(int s) {
+  std::string t = mmss(s);
+  if (t.size() == 5 && t[0] == '0')
+    t.erase(0, 1);
+  return t;
+}
 
 void umbrella(Display &d, float cx, float cy, Color c) {
   wedge(d, cx, cy, 7, PI_F, 2 * PI_F, c);
@@ -95,7 +108,16 @@ void TilesSkin::status_(Display &d, const Model &m, const std::string &left) {
   else if (!m.ha)
     off = lower(m.tr->without) + " HA";
   if (!off.empty())
-    text(d, f_.m11m, 342, 17, grey(105), off, Align::RIGHT);
+    text(d, f_.m11m, 342, 17, SOFT, off, Align::RIGHT);
+}
+
+// Conversation screens: the three steps take the battery's place, in the
+// status bar's own lower case ("speech  Home Assistant  answer", each with
+// its tick, dot or ring).
+void TilesSkin::conv_status_(Display &d, const Model &m, bool live) {
+  // Marks centred on the capitals (cap top 9, baseline 17).
+  const int left = steps_strip(d, f_.m11m, m, 386, 17, 13, live, K, paper(), 0, false);
+  text(d, f_.m12, 16, 17, K, fit(f_.m12, hhmm(m.hour, m.minute) + " · " + m.room, left - 16 - 14));
 }
 
 void TilesSkin::pill_(Display &d, int x, int y, int w, int h, const std::string &label, bool dark, Font *f) {
@@ -124,25 +146,26 @@ void TilesSkin::draw(Display &d, Screen s, const Model &m) {
     case Screen::TIMER:
       timer_(d, m);
       break;
+    default:
+      break;
   }
 }
 
 std::vector<Rect> TilesSkin::live_regions(Screen s, const Model &m) const {
   switch (s) {
     case Screen::IDLE: {
+      // Both inside the white clock tile (see idle_()).
       std::vector<Rect> r{{18, 40, 214, 74}};
       if (m.timer_active)
-        r.push_back({264, 162, 128, 130});
+        r.push_back({22, 116, 208, 31});
       return r;
     }
     case Screen::LISTEN:
       return {{296, 42, 82, 38}, {14, 104, 372, 94}};
-    case Screen::THINK:
-      return {{8, 120, 384, 114}};
-    case Screen::ANSWER: {
-      AnswerLayout L = layout_answer(f_.answer, m, ANS_W, ANS_LINES);
-      return typing_rects(L, 14, 372, ANS_Y, ANS_PITCH, 20, 27);
-    }
+    case Screen::THINK:  // the steps in the status bar, the step in words
+      return {{130, 4, 260, 18}, {24, 124, 352, 22}};
+    case Screen::ANSWER:
+      return answer_rects(answer_type_(m), m, ANS_X, ANS_W);
     case Screen::TIMER:
       return {{90, 36, 220, 220}};
     default:
@@ -151,14 +174,29 @@ std::vector<Rect> TilesSkin::live_regions(Screen s, const Model &m) const {
 }
 
 // ---------------------------------------------------------------------------
+// PAGE OF THE DAY. 16 greys, the clock ticking as partial 1-bit refreshes on
+// top. The driver refreshes the union of the live rects as one window, and a
+// 1-bit window over the grey tiles redrew them: their 4-bit digits came out
+// with specks (the light tile outlines its anti-aliased edge pixels), the
+// dark weather tile went from grey to black. So every live rect stays inside
+// the white clock tile: a running timer is a black chip under the clock
+// (whole minutes; the seconds are on the timer screen), and the clock is a
+// 1-bit font, which a partial leaves exactly as the grey refresh drew it.
 void TilesSkin::idle_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   // clock tile: white inside a grey ring
   fill_round(d, 10, 10, 228, 146, 18, tone(214));
   fill_round(d, 12, 12, 224, 142, 16, paper());
-  text(d, f_.m12, 24, 34, grey(95), fit(f_.m12, m.room, 200));
+  const std::string date = cap_first(m.weekday) + ", " + m.date;
   text(d, f_.clock, 21, 104, K, hhmm(m.hour, m.minute), Align::LEFT, paper(), -3);
-  text(d, f_.m14m, 24, 136, grey(85), fit(f_.m14m, cap_first(m.weekday) + ", " + m.date, 206));
+  if (m.timer_active) {
+    // The chip takes the date's line; the date moves up, the room gives way.
+    text(d, f_.m12, 24, 34, SOFT, fit(f_.m12, date, 200));
+    timer_chip_(d, m);
+  } else {
+    text(d, f_.m12, 24, 34, SOFT, fit(f_.m12, m.room, 200));
+    text(d, f_.m14m, 24, 136, SOFT, fit(f_.m14m, date, 206));
+  }
 
   // weather tile
   const Color wt = tone(56);
@@ -184,43 +222,49 @@ void TilesSkin::idle_(Display &d, const Model &m) {
     text(d, f_.m13, 378, 126, WH, deg(m.temp_hi) + " / " + deg(m.temp_lo), Align::RIGHT, wt);
   text(d, f_.m11m, 258, 146, WH, fit_phrase(f_.m11m, m.condition, 124), Align::LEFT, wt);
 
-  // next
-  const Color tt = tone(226), lab = tone(95);
+  // next. Small text on the grey tiles is black: a mid grey on the fill
+  // vanished on the panel.
+  const Color tt = tone(226);
   fill_round(d, 10, 164, 120, 126, 18, tt);
-  text(d, f_.m11, 22, 186, lab, T.next, Align::LEFT, tt);
+  text(d, f_.m11, 22, 186, K, T.next, Align::LEFT, tt);
   if (!m.next_time.empty() || !m.next_title.empty()) {
     text(d, f_.next, 21, 220, K, m.next_time, Align::LEFT, tt, -1);
     auto t = wrap_lines(f_.m12m, m.next_title, 98, 2);
     for (size_t i = 0; i < t.size(); i++)
       text(d, f_.m12m, 22, 242 + (int) i * 15, K, t[i], Align::LEFT, tt);
-    text(d, f_.m11m, 22, 276, lab, fit(f_.m11m, m.next_in, 98), Align::LEFT, tt);
+    text(d, f_.m11m, 22, 276, K, fit(f_.m11m, m.next_in, 98), Align::LEFT, tt);
   } else {
     text(d, f_.next, 21, 220, K, "–", Align::LEFT, tt, -1);
     text(d, f_.m12m, 22, 242, K, fit(f_.m12m, T.free_day, 98), Align::LEFT, tt);
-    text(d, f_.m11m, 22, 276, lab, fit(f_.m11m, T.nothing_planned, 98), Align::LEFT, tt);
+    text(d, f_.m11m, 22, 276, K, fit(f_.m11m, T.nothing_planned, 98), Align::LEFT, tt);
   }
 
   now_tile_(d, m);
 
-  // timer, or tomorrow
-  if (m.timer_active) {
-    fill_round(d, 266, 164, 124, 126, 18, K);
-    text(d, f_.m11, 278, 186, WH, T.timer, Align::LEFT, K);
-    text(d, f_.card, 277, 226, WH, mmss(m.timer_remaining), Align::LEFT, K, -1);
-    text(d, f_.m13, 278, 246, WH, fit(f_.m13, m.timer_name, 100), Align::LEFT, K);
-    stroke_round(d, 278, 262, 101, 9, 4, WH, 1);
-    int w = (int) std::lround(99 * timer_frac(m));
-    if (w > 0)
-      fill_round(d, 279, 263, w, 7, 3, WH);
-  } else {
-    fill_round(d, 266, 164, 124, 126, 18, tt);
-    text(d, f_.m11, 278, 186, lab, T.tomorrow, Align::LEFT, tt);
-    text(d, f_.next, 277, 220, K, deg(m.fc_hi) + " / " + deg(m.fc_lo), Align::LEFT, tt, -1);
-    auto t = wrap_phrase(f_.m12m, m.fc_summary, 100, 2);
-    for (size_t i = 0; i < t.size(); i++)
-      text(d, f_.m12m, 278, 242 + (int) i * 15, K, t[i], Align::LEFT, tt);
-    text(d, f_.m11m, 278, 276, lab, fit_phrase(f_.m11m, m.fc_detail, 100), Align::LEFT, tt);
-  }
+  // tomorrow
+  fill_round(d, 266, 164, 124, 126, 18, tt);
+  text(d, f_.m11, 278, 186, K, T.tomorrow, Align::LEFT, tt);
+  text(d, f_.next, 277, 220, K, deg(m.fc_hi) + " / " + deg(m.fc_lo), Align::LEFT, tt, -1);
+  auto t = wrap_phrase(f_.m12m, m.fc_summary, 100, 2);
+  for (size_t i = 0; i < t.size(); i++)
+    text(d, f_.m12m, 278, 242 + (int) i * 15, K, t[i], Align::LEFT, tt);
+  text(d, f_.m11m, 278, 276, K, fit_phrase(f_.m11m, m.fc_detail, 100), Align::LEFT, tt);
+}
+
+// A running timer under the clock: a black pill with a progress disc, the
+// name and the whole minutes left. Pure black and white, refreshed partially.
+void TilesSkin::timer_chip_(Display &d, const Model &m) {
+  const int x = 22, y = 116, w = 204, h = 30;
+  fill_round(d, x, y, w, h, h / 2, K);
+  const float cx = x + 17, cy = y + h / 2.0f;
+  ring(d, cx, cy, 7.5f, 1.5f, WH);
+  const float fr = timer_frac(m);
+  if (fr > 0.0f)
+    wedge(d, cx, cy, 5.0f, TOP, TOP + fr * 2 * PI_F, WH);
+  const std::string mins = timer_minutes(m);
+  text(d, f_.m15, x + w - 14, y + 20, WH, mins, Align::RIGHT, K);
+  const int nx = x + 32, room = x + w - 14 - measure(f_.m15, mins) - 10 - nx;
+  text(d, f_.m13, nx, y + 20, WH, fit(f_.m13, m.timer_name, room), Align::LEFT, K);
 }
 
 // The "Now" card: TODO as the mockup (badge, pictogram, three lines), ALARM
@@ -231,7 +275,7 @@ void TilesSkin::now_tile_(Display &d, const Model &m) {
   const Color tt = tone(226);
   if (m.now_level == NowLevel::BRIEF) {
     fill_round(d, x, y, w, h, 18, tt);
-    text(d, f_.m11, x + 12, y + 22, tone(95), T.today, Align::LEFT, tt);
+    text(d, f_.m11, x + 12, y + 22, K, T.today, Align::LEFT, tt);
     auto lines = wrap_lines(f_.m12m, brief_text(m), 98, 5);
     for (size_t i = 0; i < lines.size(); i++)
       text(d, f_.m12m, x + 12, y + 44 + (int) i * 16, K, lines[i], Align::LEFT, tt);
@@ -240,36 +284,69 @@ void TilesSkin::now_tile_(Display &d, const Model &m) {
   const bool alarm = m.now_level == NowLevel::ALARM;
   const Color bg = alarm ? K : tt, fg = alarm ? WH : K;
   fill_round(d, x, y, w, h, 18, bg);
-  text(d, f_.m11, x + 12, y + 22, alarm ? WH : tone(95), alarm ? T.alarm : T.now, Align::LEFT, bg);
+  text(d, f_.m11, x + 12, y + 22, fg, alarm ? T.alarm : T.now, Align::LEFT, bg);
   fill_round(d, x + 94, y + 10, 18, 18, 9, alarm ? WH : K);
   text(d, f_.m12, x + 103, y + 24, alarm ? K : WH, "!", Align::CENTER, alarm ? WH : K);
   now_icon(d, m.now_icon, x + 12, y + 34, fg, bg);
   // Baselines 4 px higher than the mockup: the detail line's descenders touched
-  // the bottom edge of the tile on the panel.
-  text(d, f_.m15, x + 12, y + 90, fg, fit(f_.m15, m.now_title, 100), Align::LEFT, bg);
+  // the bottom edge of the tile on the panel. A long title steps down a size
+  // before it is cut.
+  Font *tf = measure(f_.m15, m.now_title) <= 100 ? f_.m15 : f_.m13;
+  text(d, tf, x + 12, y + 90, fg, fit(tf, m.now_title, 100), Align::LEFT, bg);
   text(d, f_.m12m, x + 12, y + 106, fg, fit_phrase(f_.m12m, m.now_body, 100), Align::LEFT, bg);
-  text(d, f_.m10, x + 12, y + 119, alarm ? WH : tone(95), fit(f_.m10, m.now_detail, 100), Align::LEFT, bg);
+  text(d, f_.m10, x + 12, y + 119, fg, fit(f_.m10, m.now_detail, 100), Align::LEFT, bg);
+}
+
+// ---------------------------------------------------------------------------
+// CONVERSATION. THINK and ANSWER share one head: the steps in the status bar,
+// the question as a bubble on the right, a white tile under it that holds
+// "Thinking…" and then the answer.
+void TilesSkin::conv_head_(Display &d, const Model &m, bool live, int tile_bottom) {
+  conv_status_(d, m, live);
+  const Color qb = tone(220);
+  const std::string q = fit(f_.m15, m.question.empty() ? std::string("…") : m.question, 350);
+  const int qw = measure(f_.m15, q) + 30;
+  fill_round(d, 390 - qw, 30, qw, 34, 17, qb);
+  text(d, f_.m15, 390 - qw + 15, 52, K, q, Align::LEFT, qb);
+  // Conversation screens are 1-bit: the mockup's grey ring is drawn as the
+  // black outline it turned into anyway.
+  stroke_round(d, 10, TILE_Y, 380, tile_bottom - TILE_Y, 20, K, 2);
+}
+
+// The answer's type follows its length: the largest size the whole answer
+// fits at, chosen from the complete answer so it never changes while typed.
+// Baselines put the cap top ~16 px under the tile's top edge at every size.
+AnswerType TilesSkin::answer_type_(const Model &m) const {
+  const bool facts = !m.facts.empty();
+  const AnswerType types[] = {
+      {f_.say_xl, 46, 121, 54, 2},
+      {f_.say_l, 30, 110, 37, facts ? 3 : 4},
+      {f_.answer, 18, 101, 26, facts ? 5 : 6},
+      // A very long reply steps down once more before anything is cut.
+      {f_.m14m, 14, 98, 19, facts ? 7 : 9},
+  };
+  return pick_answer_type(m, types, 4, ANS_W);
+}
+
+// The answer tile hugs its text (the thinking tile's height at least), so the
+// facts sit right under it and no empty frame is left under a short answer.
+// From the complete answer: the tile does not grow while it is typed.
+int TilesSkin::answer_bottom_(const Model &m) const {
+  const AnswerType t = answer_type_(m);
+  const int n = std::max(1, std::min(t.lines, (int) wrap(t.font, m.answer, ANS_W).size()));
+  const int bottom = t.base + (n - 1) * t.pitch + (t.size * 22 + 50) / 100 + 12;
+  return std::max(THINK_BOTTOM, bottom);
 }
 
 // ---------------------------------------------------------------------------
 void TilesSkin::answer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  status_(d, m, hhmm(m.hour, m.minute));
-  const Color qb = tone(220);
-  std::string q = fit(f_.m15, m.question, 350);
-  int qw = measure(f_.m15, q) + 30;
-  fill_round(d, 390 - qw, 30, qw, 34, 17, qb);
-  text(d, f_.m15, 390 - qw + 15, 52, K, q, Align::LEFT, qb);
+  const int bottom = answer_bottom_(m);
+  conv_head_(d, m, false, bottom);
+  draw_answer(d, answer_type_(m), m, ANS_X, ANS_W, K, paper());
 
-  fill_round(d, 10, 72, 380, 158, 20, tone(214));
-  fill_round(d, 12, 74, 376, 154, 18, paper());
-  AnswerLayout L = layout_answer(f_.answer, m, ANS_W, ANS_LINES);
-  for (size_t i = 0; i < L.lines.size(); i++)
-    text(d, f_.answer, ANS_X, ANS_Y + (int) i * ANS_PITCH, K, L.lines[i]);
-  if (L.typing)
-    fill_round(d, ANS_X + L.cursor_w + (L.cursor_w > 0 ? 4 : 0), ANS_Y + L.cursor_line * ANS_PITCH - 14, 8, 18, 2, K);
-
-  // key facts as pills
+  // key facts as pills, under the tile
+  const int py = bottom + 8;
   int x = 10;
   const Color pb = tone(212);
   for (size_t i = 0; i < m.facts.size() && i < 3; i++) {
@@ -277,22 +354,23 @@ void TilesSkin::answer_(Display &d, const Model &m) {
     const std::string ll = lower(l);
     const bool ic = contains_any(ll, T.kw_rain) || contains_any(ll, T.kw_precip);
     int w = measure(f_.m13, v) + 28 + (ic ? 18 : 0);
-    int wl = l.empty() ? 0 : measure(f_.m11m, l) + 5;
+    int wl = l.empty() ? 0 : measure(f_.m11m, l) + 6;
     bool with_label = x + w + wl <= 390;
     if (with_label)
       w += wl;
     else if (x + w > 390)
       break;
-    fill_round(d, x, 240, w, 30, 15, pb);
+    fill_round(d, x, py, w, 30, 15, pb);
     if (ic)
-      umbrella(d, x + 19, 253, K);
+      umbrella(d, x + 19, py + 13, K);
     int tx = x + 14 + (ic ? 18 : 0);
-    text(d, f_.m13, tx, 260, K, v, Align::LEFT, pb);
+    text(d, f_.m13, tx, py + 20, K, v, Align::LEFT, pb);
+    // Black: an 11 px grey label in a grey pill broke up.
     if (with_label)
-      text(d, f_.m11m, tx + measure(f_.m13, v) + 5, 259, tone(95), l, Align::LEFT, pb);
+      text(d, f_.m11m, tx + measure(f_.m13, v) + 6, py + 19, K, l, Align::LEFT, pb);
     x += w + 8;
   }
-  text(d, f_.m11m, 14, 293, grey(105), "Home Assistant");
+  text(d, f_.m11m, 14, 292, SOFT, "Home Assistant");
   const int mw = measure(f_.m12, T.more) + 34;
   fill_round(d, 390 - mw, 276, mw, 22, 11, K);
   text(d, f_.m12, 390 - mw + 12, 291, WH, T.more, Align::LEFT, K);
@@ -317,7 +395,8 @@ void TilesSkin::weather_(Display &d, const Model &m) {
   text(d, f_.fc_lo, 118 + measure(f_.fc_hi, hi, -3) + 6, 84, tone(185), "/ " + deg(m.fc_lo), Align::LEFT, top);
   text(d, f_.m13, 120, 108, WH, fit(f_.m13, std::string(T.tomorrow) + " · " + lower_first(m.fc_summary), 256), Align::LEFT, top);
   text(d, f_.m13, 376, 36, WH, cap_first(m.fc_day), Align::RIGHT, top);
-  text(d, f_.m11m, 376, 52, tone(185), m.fc_date, Align::RIGHT, top);
+  // White, not light grey: 11 px grey on the dark tile read as faint.
+  text(d, f_.m11m, 376, 52, WH, m.fc_date, Align::RIGHT, top);
 
   // chart tile
   const Color ct = tone(234);
@@ -354,8 +433,9 @@ void TilesSkin::weather_(Display &d, const Model &m) {
     fill_round(d, (int) std::lround(px - 17), (int) std::lround(py - 27), 34, 19, 9, K);
     text(d, f_.m11, (int) std::lround(px), (int) std::lround(py - 13), WH, deg(v), Align::CENTER, K);
   }
+  // Hours and the facts' labels black: 10 px grey on the grey tiles broke up.
   for (int h = 6; h <= 24; h += 6)
-    text(d, f_.m10, (int) std::lround(X(h)), 236, tone(110), std::to_string(h) + ":00",
+    text(d, f_.m10, (int) std::lround(X(h)), 236, K, std::to_string(h) + ":00",
          h == 6 ? Align::LEFT : h == 24 ? Align::RIGHT : Align::CENTER, ct);
 
   // facts
@@ -365,7 +445,7 @@ void TilesSkin::weather_(Display &d, const Model &m) {
   for (int i = 0; i < 3; i++) {
     const int x = 10 + i * 128;
     fill_round(d, x, 250, 124, 42, 14, ft);
-    text(d, f_.m10, x + 12, 266, tone(100), facts[i].first, Align::LEFT, ft);
+    text(d, f_.m10, x + 12, 266, K, fit(f_.m10, facts[i].first, 104), Align::LEFT, ft);
     text(d, f_.m14, x + 12, 284, K, fit(f_.m14, *facts[i].second, 104), Align::LEFT, ft);
   }
 }
@@ -378,7 +458,7 @@ void TilesSkin::timer_(Display &d, const Model &m) {
   ring(d, cx, cy, R - th / 2, 2, K);
   arc(d, cx, cy, R - th / 2, th, TOP, TOP + timer_frac(m) * 2 * PI_F, K, true);
   text(d, f_.m15, 200, (int) cy - 34, K, fit(f_.m15, m.timer_name, 140), Align::CENTER);
-  fixed_digits(d, f_.timer, 200, (int) cy + 16, K, mmss(m.timer_remaining));
+  fixed_digits(d, f_.timer, 200, (int) cy + 16, K, m_ss(m.timer_remaining));
   text(d, f_.m12, 200, (int) cy + 40, K, subst(T.ends_at, m.timer_end), Align::CENTER);
   pill_(d, 32, 262, 104, 30, "+1 min", false, f_.m13);
   pill_(d, 148, 262, 104, 30, cap_first(T.stop), true, f_.m13);
@@ -390,57 +470,34 @@ void TilesSkin::timer_(Display &d, const Model &m) {
 // the elapsed time.
 void TilesSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  status_(d, m, hhmm(m.hour, m.minute) + " · " + m.room);
+  conv_status_(d, m, true);
   fill_round(d, 10, 30, 380, 196, 20, K);
   text(d, f_.card, 30, 74, WH, T.listening, Align::LEFT, K, -1);
   fill_round(d, 300, 46, 74, 30, 15, paper());
-  text(d, f_.m15, 337, 67, K, mmss(m.listen_seconds), Align::CENTER);
+  std::string secs = mmss(m.listen_seconds);  // "0:04", not "00:04"
+  if (secs.size() == 5 && secs[0] == '0')
+    secs.erase(0, 1);
+  text(d, f_.m15, 337, 67, K, secs, Align::CENTER);
   for (size_t i = 0; i < m.mic_history.size(); i++) {
     float l = std::min(1.0f, std::max(0.0f, m.mic_history[i]));
     int h = std::max(3, (int) std::lround(3 + l * 84));
     fill_round(d, 16 + (int) i * 4, (int) std::lround(150 - h / 2.0f), 3, h, 1, WH);
   }
-  text(d, f_.m12m, 30, 214, WH, fit(f_.m12m, std::string(T.speak_naturally) + ". " + T.stop_when_quiet, 344), Align::LEFT, K);
+  text(d, f_.m12m, 30, 212, WH, fit(f_.m12m, std::string(T.speak_naturally) + ". " + T.stop_when_quiet, 344), Align::LEFT, K);
   pill_(d, 32, 252, 104, 30, cap_first(T.finish), false, f_.m13);
-  text(d, f_.m11m, 200, 271, grey(105), fit(f_.m11m, subst(T.wake_word_is, m.wake_word), 112), Align::CENTER);
+  text(d, f_.m11m, 200, 271, SOFT, fit(f_.m11m, subst(T.wake_word_is, m.wake_word), 112), Align::CENTER);
   pill_(d, 264, 252, 104, 30, cap_first(T.cancel), true, f_.m13);
 }
 
-// THINK: the heard question as a bubble, three step tiles; the running one
-// is black, finished ones get a check badge.
+// THINK: the question bubble and the answer tile, the tile saying what is
+// happening: "Thinking…" big, the step under way under it.
 void TilesSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  status_(d, m, hhmm(m.hour, m.minute) + " · " + m.room);
-  const Color qb = tone(220);
-  std::string q = fit(f_.m15, m.question, 350);
-  int qw = measure(f_.m15, q) + 30;
-  fill_round(d, 390 - qw, 30, qw, 34, 17, qb);
-  text(d, f_.m15, 390 - qw + 15, 52, K, q, Align::LEFT, qb);
-  text(d, f_.card, 16, 104, K, T.thinking, Align::LEFT, paper(), -1);
-  for (int i = 0; i < 3; i++) {
-    const int x = 10 + i * 128, y = 124, w = 124, h = 106;
-    const bool done = i < m.pipeline_step, active = i == m.pipeline_step;
-    const Color bg = active ? K : paper(), fg = active ? WH : K;
-    if (active)
-      fill_round(d, x, y, w, h, 18, K);
-    else
-      stroke_round(d, x, y, w, h, 18, K, done ? 2 : 1);
-    const float bx = x + 26, by = y + 28;
-    if (done) {
-      fill_circle(d, bx, by, 12, K);
-      check(d, bx - 6, by - 4, 12, 2.5f, WH);
-    } else {
-      if (active)
-        fill_circle(d, bx, by, 12, WH);
-      else
-        ring(d, bx, by, 11.5f, 1, K);
-      text(d, f_.m15, (int) bx, (int) by + 5, K, std::to_string(i + 1), Align::CENTER, active ? WH : paper());
-    }
-    auto lines = wrap_lines(f_.m13, T.steps[i], 100, 2);
-    for (size_t j = 0; j < lines.size(); j++)
-      text(d, f_.m13, x + 14, y + 70 + (int) j * 16, fg, lines[j], Align::LEFT, bg);
-  }
-  text(d, f_.m11m, 16, 271, grey(105), "Assist · Home Assistant");
+  conv_head_(d, m, true, THINK_BOTTOM);
+  text(d, f_.card, ANS_X, 111, K, T.thinking, Align::LEFT, paper(), -1);
+  const int step = std::max(0, std::min(2, m.pipeline_step));
+  text(d, f_.m15, ANS_X, 140, K, fit(f_.m15, std::string(T.steps[step]) + "…", ANS_W));
+  text(d, f_.m11m, 16, 271, SOFT, "Assist · Home Assistant");
   pill_(d, 264, 252, 104, 30, cap_first(T.cancel), true, f_.m13);
 }
 

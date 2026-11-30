@@ -86,9 +86,7 @@ std::vector<Rect> AtlasSkin::live_regions(Screen s, const Model &m) const {
     case Screen::THINK:  // the steps in the top bar, the step in words
       return {{150, 4, 242, 22}, {8, 162, 384, 26}};
     case Screen::ANSWER: {
-      const AnswerType t = answer_type_(m);
-      AnswerLayout L = layout_answer(t.font, m, ANS_W, t.lines);
-      return typing_rects(L, 12, 376, t.base, t.pitch, t.size + t.size / 8 + 1, t.size * 3 / 2);
+      return answer_rects(answer_type_(m), m, ANS_X, ANS_W);
     }
     case Screen::TIMER:
       return {{60, 92, 280, 80}, {34, 180, 332, 26}};
@@ -140,7 +138,9 @@ void AtlasSkin::idle_(Display &d, const Model &m) {
   if (!m.next_time.empty()) {
     text(d, f_.num, 15, y0 + 40, K, m.next_time, Align::LEFT, paper(), -0.5f);
     const int x = 16 + measure(f_.num, m.next_time, -0.5f) + 10;
-    text(d, f_.body, x, y0 + 38, K, fit(f_.body, m.next_title, 222 - x));
+    // A long title steps down to the small size before it is cut.
+    Font *nf = measure(f_.body, m.next_title) <= 222 - x ? f_.body : f_.small;
+    text(d, nf, x, y0 + 38, K, fit(nf, m.next_title, 222 - x));
   } else {
     text(d, f_.body, 16, y0 + 38, MUTED, cap_first(T.nothing_more_today));
   }
@@ -148,7 +148,7 @@ void AtlasSkin::idle_(Display &d, const Model &m) {
   if (m.timer_active) {
     text(d, f_.label, 240, y0 + 8, MUTED, fit(f_.label, upper(T.timer) + " · " + upper(m.timer_name), 144, 1.2f),
          Align::LEFT, paper(), 1.2f);
-    text(d, f_.num, 240, y0 + 40, K, mmss(m.timer_remaining), Align::LEFT, paper(), -0.5f);
+    text(d, f_.num, 240, y0 + 40, K, timer_minutes(m), Align::LEFT, paper(), -0.5f);
   } else {
     std::string tl = upper(T.tomorrow);
     if (!m.fc_summary.empty())
@@ -316,32 +316,10 @@ void AtlasSkin::listen_(Display &d, const Model &m) {
 }
 
 // THINKING. What was heard, then the three steps; the running one is a black bar.
-// The three steps of a conversation as one quiet line in the top bar, right-
-// aligned, on every conversation screen (listening, thinking, answer), so
-// they are followed in one place that never changes: a tick for a step done,
-// a dot for the one under way, a ring for one to come. The answer (`live`
-// false) has no step under way; an error answer keeps rings where it stopped.
-// Shape, not grey, tells them apart: these screens are 1-bit.
+// The conversation steps in the top bar (uu::steps_strip), the same on the
+// listening, thinking and answer screens.
 void AtlasSkin::steps_strip_(Display &d, const Model &m, bool live) {
-  const Strings &T = *m.tr;
-  int x = 384;
-  for (int i = 2; i >= 0; i--) {
-    // A tracked 10 px space is too narrow to part words: "HOMEASSISTANT".
-    std::string s;
-    for (char c : upper(T.steps_short[i]))
-      s += c == ' ' ? std::string("  ") : std::string(1, c);
-    text(d, f_.label, x, 20, K, s, Align::RIGHT, paper(), 1.2f);
-    x -= measure(f_.label, s, 1.2f) + 5;
-    if (i < m.pipeline_step) {
-      thick_line(d, x - 9, 16, x - 6, 19, 1.6f, K);
-      thick_line(d, x - 6, 19, x - 1, 12, 1.6f, K);
-    } else if (live && i == m.pipeline_step) {
-      fill_circle(d, x - 5, 16, 3.5f, K);
-    } else {
-      ring(d, x - 5, 16, 3.5f, 1.2f, K);
-    }
-    x -= 9 + 12;
-  }
+  steps_strip(d, f_.label, m, 384, 20, 16, live, K, paper(), 1.2f);
 }
 
 // The head THINK and ANSWER share, so the answer reads as written into the
@@ -371,40 +349,24 @@ void AtlasSkin::think_(Display &d, const Model &m) {
 // the complete answer, never the part typed so far, so the size does not
 // jump while it is being typed. Baselines keep the cap height ~16 px under
 // the rule at every size.
-AtlasSkin::AnswerType AtlasSkin::answer_type_(const Model &m) const {
+AnswerType AtlasSkin::answer_type_(const Model &m) const {
   const bool facts = !m.facts.empty();
-  const AnswerType tiers[] = {
+  const AnswerType types[] = {
       {f_.say_xl, 46, 105, 52, facts ? 3 : 4},
       {f_.say_l, 32, 95, 38, facts ? 4 : 5},
       {f_.say_m, 24, 90, 30, facts ? 5 : 6},
+      {f_.text, 19, 84, 26, facts ? 6 : 8},
+      // A long reply steps down once more before anything is cut.
+      {f_.body, 15, 80, 20, facts ? 7 : 11},
   };
-  for (const auto &t : tiers) {
-    if (t.font == nullptr)
-      continue;
-    const auto lines = wrap(t.font, m.answer, ANS_W);
-    bool fits = (int) lines.size() <= t.lines;
-    for (const auto &l : lines)
-      fits = fits && measure(t.font, l) <= ANS_W;  // one word wider than the page
-    if (fits)
-      return t;
-  }
-  return {f_.text, 19, 84, 26, answer_lines_(m)};
+  return pick_answer_type(m, types, 5, ANS_W);
 }
 
 // ANSWER. The question small on top, the answer as large as it fits, key
 // facts below.
 void AtlasSkin::answer_(Display &d, const Model &m) {
   conv_head_(d, m, false);
-  const AnswerType t = answer_type_(m);
-  AnswerLayout L = layout_answer(t.font, m, ANS_W, t.lines);
-  for (size_t i = 0; i < L.lines.size(); i++)
-    text(d, t.font, ANS_X, t.base + (int) i * t.pitch, K, L.lines[i]);
-  if (L.typing) {
-    // The cursor: a block the height of a capital, a third of the size wide.
-    const int cap = t.size * 3 / 4;
-    fill_rect(d, ANS_X + L.cursor_w + (L.cursor_w > 0 ? t.size / 5 : 0), t.base + L.cursor_line * t.pitch - cap,
-              std::max(8, t.size * 2 / 5), cap + t.size / 5, K);
-  }
+  draw_answer(d, answer_type_(m), m, ANS_X, ANS_W, K, paper());
   if (m.facts.empty())
     return;
   hline(d, 16, 384, 240, RULE);
@@ -422,7 +384,11 @@ void AtlasSkin::answer_(Display &d, const Model &m) {
 void AtlasSkin::timer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   top_(d, m, std::string(T.timer) + " · " + m.timer_name);
-  fixed_digits(d, f_.timer, 200, 160, K, mmss(m.timer_remaining));
+  // "7:32", not "07:32": a leading zero is noise on a kitchen timer.
+  std::string left = mmss(m.timer_remaining);
+  if (left.size() == 5 && left[0] == '0')
+    left.erase(0, 1);
+  fixed_digits(d, f_.timer, 200, 160, K, left);
   const float frac = std::max(0.0f, std::min(1.0f, timer_frac(m)));
   stroke_round(d, 40, 184, 320, 18, 9, K, 2);
   const int w = (int) std::lround(316 * frac);

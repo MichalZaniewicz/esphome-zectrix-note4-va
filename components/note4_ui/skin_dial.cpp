@@ -6,6 +6,19 @@ namespace note4_ui {
 
 using namespace efgh;
 
+// Secondary text on white: the lightest grey that still reads at 12 px.
+static const Color MUTED = ink(80);
+
+static const int ANS_X = 16, ANS_W = 368;
+// The steps strip in the top bar: baseline, mark centre, tracking.
+static const int STRIP_Y = 20, STRIP_CY = 16;
+static const float STRIP_LS = 1.2f;
+
+// Left edge of uu::steps_strip at the right margin, for the THINK live rect.
+static int strip_left(Font *f, const Model &m) {
+  return 384 - uu::steps_strip_width(f, m, STRIP_LS);
+}
+
 void DialSkin::draw(Display &d, Screen s, const Model &m) {
   switch (s) {
     case Screen::IDLE:
@@ -38,14 +51,18 @@ std::vector<Rect> DialSkin::live_regions(Screen s, const Model &m) const {
       return r;
     }
     case Screen::LISTEN:
-      return {{76, 24, 248, 254}};
-    case Screen::THINK:
-      return {{12, 144, 376, 114}};
-    case Screen::ANSWER: {
-      AnswerLayout a = layout_answer(f_body_, m.answer, 368, this->answer_lines_(m), m.answer_words_shown);
-      int asc = f_body_->get_baseline();
-      return typing_regions(a, 10, 386, 102, 26, asc + 1, f_body_->get_height() - asc);
+      return {{76, 30, 248, 254}};
+    case Screen::THINK: {
+      // The step (1 -> 2) changes the strip's marks and the step in words.
+      const Strings &T = *m.tr;
+      int w = 0;
+      for (int i = 0; i < 3; i++)
+        w = std::max(w, measure(f_body_, std::string(T.steps[i]) + "…"));
+      const int sx = strip_left(f_label_, m) - 2;
+      return {{sx, 4, 392 - sx, 22}, {12, 117, std::min(376, w + 8), 32}};
     }
+    case Screen::ANSWER:
+      return uu::answer_rects(this->answer_type_(m), m, ANS_X, ANS_W);
     case Screen::TIMER:
       return {{76, 26, 248, 252}};
     default:
@@ -53,10 +70,45 @@ std::vector<Rect> DialSkin::live_regions(Screen s, const Model &m) const {
   }
 }
 
-int DialSkin::answer_lines_(const Model &m) const { return m.facts.empty() ? 7 : 5; }
+// The conversation steps in the top bar of LISTEN, THINK and ANSWER.
+void DialSkin::steps_(Display &d, const Model &m, bool live) {
+  uu::steps_strip(d, f_label_, m, 384, STRIP_Y, STRIP_CY, live, ink(), paper(), STRIP_LS);
+}
 
-// Small sub-dial: grey track (or a 1 px ring when it is live), black arc,
-// value in the middle, label under it.
+// The head THINK and ANSWER share, so the answer is written into the page
+// that was thinking: the question on one line, a hairline under it.
+void DialSkin::conv_head_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  text(d, f_label_, 16, STRIP_Y, ink(), upper(T.question), Align::LEFT, paper(), 1.5f);
+  this->steps_(d, m, live);
+  const std::string q = m.question.empty() ? std::string("…") : m.question;
+  text(d, f_title_, 16, 46, ink(), fit_phrase(f_title_, subst(T.quoted, q), ANS_W));
+  hline(d, 16, 384, 57, ink());
+}
+
+// "Thinking…" at the answer's largest size, where the answer's first line goes.
+Font *DialSkin::thinking_font_(const Model &m) const {
+  return measure(f_say_xl_, m.tr->thinking) <= ANS_W ? f_say_xl_ : f_say_l_;
+}
+
+// The answer's type follows its length: Barlow Condensed, like the dial's
+// numerals, from a word or two down to a few sentences, then Barlow for a
+// paragraph and a long reply. The first cap top sits ~16 px under the rule
+// at every size; with key facts the lines stop above their sub-dials.
+uu::AnswerType DialSkin::answer_type_(const Model &m) const {
+  const bool facts = !m.facts.empty();
+  const uu::AnswerType types[] = {
+      {f_say_xl_, 46, 105, 50, facts ? 2 : 4},
+      {f_say_l_, 34, 97, 38, facts ? 3 : 6},
+      {f_head_, 28, 93, 32, facts ? 4 : 7},
+      {f_body_, 19, 86, 25, facts ? 5 : 9},
+      {f_text_, 14, 83, 18, facts ? 7 : 12},
+  };
+  return uu::pick_answer_type(m, types, 5, ANS_W);
+}
+
+// Small sub-dial: grey track (or a 1 px ring when it is live or on a 1-bit
+// page), black arc, value in the middle, label under it.
 void DialSkin::gauge_(Display &d, float cx, float cy, float r, float frac, const std::string &val,
                         const std::string &label, bool live) {
   if (live)
@@ -100,9 +152,17 @@ void DialSkin::idle_(Display &d, const Model &m) {
 
   // sub-dials: weather now, timer (or battery)
   float tf = std::isnan(m.temp_now) ? 0 : clampf((m.temp_now + 10) / 40, 0, 1);
-  this->gauge_(d, 262, 58, 26, tf, temp_str(m.temp_now), upper(first_part(m.condition)), false);
+  // A running timer ticks as 1-bit partials whose window (the bounding box of
+  // the live rects) spans this sub-dial too: its track is drawn the way it
+  // would look on the first tick, so it does not change between frames.
+  this->gauge_(d, 262, 58, 26, tf, temp_str(m.temp_now), upper(first_part(m.condition)), m.timer_active);
   if (m.timer_active) {
-    this->gauge_(d, 346, 58, 26, timer_frac(m), strip0(mmss(m.timer_remaining)), upper(m.timer_name), true);
+    // Whole minutes: the page is refreshed once a minute for a timer (the
+    // seconds are on the timer screen). Past 99 the number alone fits the dial.
+    std::string left = uu::timer_minutes(m);
+    if (measure(f_num_, left) > 42)
+      left = std::to_string(uu::timer_minutes_left(m));
+    this->gauge_(d, 346, 58, 26, timer_frac(m), left, upper(m.timer_name), true);
   } else if (m.battery >= 0) {
     this->gauge_(d, 346, 58, 26, m.battery / 100.0f, std::to_string(m.battery) + "%",
                  upper(m.charging ? T.charging : T.battery), false);
@@ -115,7 +175,14 @@ void DialSkin::idle_(Display &d, const Model &m) {
   } else {
     text(d, f_big_, 236, 154, ink(), m.next_time);
     int tx = 236 + measure(f_big_, m.next_time) + 6;
-    text(d, f_text_, tx, 154, ink(), fit(f_text_, m.next_title, 384 - tx));
+    // A title too long for the line takes two beside the time, not an ellipsis.
+    auto t = wrap_n(f_text_, m.next_title, 384 - tx, 2);
+    if (t.size() > 1) {
+      text(d, f_text_, tx, 146, ink(), t[0]);
+      text(d, f_text_, tx, 162, ink(), t[1]);
+    } else if (!t.empty()) {
+      text(d, f_text_, tx, 154, ink(), t[0]);
+    }
   }
   dotted_hline(d, 236, 384, 170, ink());
 
@@ -132,7 +199,7 @@ void DialSkin::idle_(Display &d, const Model &m) {
   std::string line = join_dot(sun);
   if (measure(f_small_, line) > 148 && !m.fc_sunrise.empty() && !m.fc_sunset.empty())
     line = hm(m.fc_sunrise) + " – " + hm(m.fc_sunset);
-  text(d, f_small_, 236, 282, ink(105), fit(f_small_, line, 148));
+  text(d, f_small_, 236, 282, MUTED, fit(f_small_, line, 148));
 }
 
 // The "Now" card between the dotted rules (236..384, 176..258).
@@ -167,21 +234,22 @@ void DialSkin::now_card_(Display &d, const Model &m) {
   std::string sub = join_dot({m.now_body, m.now_detail}, ", ");
   if (measure(f_small_, sub) > tw)
     sub = fit_phrase(f_small_, m.now_body, tw);
-  text(d, f_small_, tx, t.size() > 1 ? 252 : 244, alarm ? paper() : ink(105), sub, Align::LEFT, bg);
+  text(d, f_small_, tx, t.size() > 1 ? 252 : 244, alarm ? paper() : MUTED, sub, Align::LEFT, bg);
 }
 
 // ------------------------------------------------------------------ LISTEN
 // A dial whose rim is the voice: the last 92 levels as radial bars, newest at
-// 12 o'clock, a seconds hand sweeping the elapsed time.
+// 12 o'clock, a seconds hand sweeping the elapsed time. The steps take the
+// top bar; the dial sits a little lower to keep clear of them.
 void DialSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  const float cx = 200, cy = 150, R = 70;
-  text(d, f_text_, 16, 30, ink(), fit(f_text_, std::string(T.speak_naturally) + ".", 150));
-  auto hint_lines = wrap_n(f_small_, T.stop_when_quiet, 96, 2);
+  const float cx = 200, cy = 156, R = 70;
+  this->steps_(d, m, true);
+  text(d, f_text_, 16, 42, ink(), fit(f_text_, std::string(T.speak_naturally) + ".", 116));
+  // Black: listening is refreshed 1-bit, where a grey above ~96 turns white.
+  auto hint_lines = wrap_n(f_small_, T.stop_when_quiet, 90, 2);
   for (size_t i = 0; i < hint_lines.size(); i++)
-    text(d, f_small_, 16, 48 + (int) i * 16, ink(105), hint_lines[i]);
-  fill_circle(d, 322, 26, 4, ink());
-  text(d, f_label_, 384, 30, ink(), fit(f_label_, upper(T.mic), 54), Align::RIGHT, paper(), 1.5f);
+    text(d, f_small_, 16, 60 + (int) i * 15, ink(), hint_lines[i]);
 
   ring(d, cx, cy, R, 2, ink());
   for (int i = 0; i < 60; i++) {
@@ -203,58 +271,40 @@ void DialSkin::listen_(Display &d, const Model &m) {
   text(d, f_label_, (int) cx, (int) cy - 24, ink(), fit(f_label_, upper(T.listening), 60), Align::CENTER, paper(), 2);
   fill_rect(d, (int) cx - 34, (int) cy + 18, 68, 30, paper());
   stroke_rect(d, (int) cx - 34, (int) cy + 18, 68, 30, ink());
-  fixed_digits(d, f_big_, (int) cx, (int) cy + 42, ink(), mmss(m.listen_seconds));
+  fixed_digits(d, f_big_, (int) cx, (int) cy + 42, ink(), strip0(mmss(m.listen_seconds)));
 
   hint(d, f_small_, Sym::DOT, T.finish, 16, 290);
   hint(d, f_small_, Sym::DOWN, T.cancel, 384, 290, Align::RIGHT);
 }
 
 // ------------------------------------------------------------------ THINK
-// Three sub-dials, one per pipeline step: full = done, partial = working,
-// empty = waiting.
+// The page the answer will be written into: the question on top, "Thinking…"
+// where the answer's first line goes, the step in words under it.
 void DialSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_label_, 16, 30, ink(110), upper(T.heard), Align::LEFT, paper(), 1.5f);
-  auto q = wrap_n(f_head_, m.question.empty() ? std::string("…") : m.question, 368, 2);
-  for (size_t i = 0; i < q.size(); i++)
-    text(d, f_head_, 16, 58 + (int) i * 30, ink(), q[i]);
-  hline(d, 16, 384, 58 + (int) (q.size() - 1) * 30 + 14, ink());
-
-  int st = clampi(m.pipeline_step, 0, 2);
-  for (int i = 0; i < 3; i++) {
-    float cx = 72 + i * 128, cy = 176;
-    if (i < st) {
-      this->gauge_(d, cx, cy, 26, 1, "", upper(T.steps_short[i]), true);
-      polyline(d, {{cx - 8, cy + 1}, {cx - 2, cy + 7}, {cx + 9, cy - 6}}, 3, ink());
-    } else {
-      this->gauge_(d, cx, cy, 26, i == st ? 0.6f : 0, std::to_string(i + 1), upper(T.steps_short[i]), true);
-    }
-  }
-  text(d, f_text_, 200, 250, ink(), std::string(T.steps[st]) + "…", Align::CENTER);
+  this->conv_head_(d, m, true);
+  const int base = 105;  // the largest answer size's first baseline
+  text(d, this->thinking_font_(m), ANS_X, base, ink(), T.thinking);
+  const int st = clampi(m.pipeline_step, 0, 2);
+  text(d, f_body_, ANS_X, base + 33, ink(), fit(f_body_, std::string(T.steps[st]) + "…", ANS_W));
   hint(d, f_small_, Sym::DOWN, T.cancel, 384, 290, Align::RIGHT);
 }
 
 // ------------------------------------------------------------------ ANSWER
+// The question stays where it was while thinking; the answer takes the size
+// its length allows, key facts as sub-dials below.
 void DialSkin::answer_(Display &d, const Model &m) {
-  const Strings &T = *m.tr;
-  text(d, f_label_, 16, 30, ink(110), upper(T.question), Align::LEFT, paper(), 1.5f);
-  text(d, f_head_, 16, 58, ink(), fit(f_head_, m.question, 368));
-  hline(d, 16, 384, 72, ink());
-
-  AnswerLayout a = layout_answer(f_body_, m.answer, 368, this->answer_lines_(m), m.answer_words_shown);
-  for (size_t i = 0; i < a.lines.size(); i++)
-    text(d, f_body_, 16, 102 + (int) i * 26, ink(), a.lines[i]);
-  if (a.cur >= 0) {
-    const std::string &l = a.lines[a.cur];
-    int x = l.empty() ? 16 : std::min(16 + measure(f_body_, l) + 4, 384);
-    fill_rect(d, x, 102 + a.cur * 26 - 15, 3, 19, ink());
-  }
+  this->conv_head_(d, m, false);
+  uu::draw_answer(d, this->answer_type_(m), m, ANS_X, ANS_W, ink(), paper());
 
   for (size_t i = 0; i < m.facts.size() && i < 3; i++) {
     float cx = 72 + i * 128;
     const std::string &v = m.facts[i].first;
-    this->gauge_(d, cx, 244, 26, fact_frac(v), fit(f_num_, v, 44), "", false);
-    text(d, f_small_, (int) cx, 290, ink(105), fit(f_small_, m.facts[i].second, 120), Align::CENTER);
+    // The thin-ring style: the answer is 1-bit, where the grey track would
+    // break up into a double outline.
+    this->gauge_(d, cx, 244, 26, fact_frac(v), fit(f_num_, v, 44), "", true);
+    // Black: the answer is refreshed 1-bit, where a grey above ~96 turns white.
+    text(d, f_small_, (int) cx, 290, ink(), fit(f_small_, m.facts[i].second, 120), Align::CENTER);
   }
 }
 
@@ -298,13 +348,13 @@ void DialSkin::weather_(Display &d, const Model &m) {
               ink());
   }
   text(d, f_huge_, (int) cx, (int) cy + 6, ink(), temp_str(m.fc_hi), Align::CENTER);
-  text(d, f_label_, (int) cx, (int) cy + 24, ink(115), "min " + temp_str(m.fc_lo), Align::CENTER);
+  text(d, f_label_, (int) cx, (int) cy + 24, MUTED, "min " + temp_str(m.fc_lo), Align::CENTER);
 
   // Long weekday names ("poniedziałek", "Donnerstag") do not fit the headline
   // size in 120 px: step down to the text size instead of cutting the name.
   Font *head = measure(f_head_, m.fc_day) <= 120 ? f_head_ : f_text_;
   text(d, head, 272, 58, ink(), fit(head, m.fc_day, 120));
-  text(d, f_small_, 272, 76, ink(105), fit(f_small_, lower(T.tomorrow) + ", " + m.fc_date, 120));
+  text(d, f_small_, 272, 76, MUTED, fit(f_small_, lower(T.tomorrow) + ", " + m.fc_date, 120));
   // Two lines for the summary instead of an ellipsis after one word; the
   // detail moves down by what the summary used and keeps one line.
   auto sum = wrap_n(f_text_, m.fc_summary, 120, 2);
@@ -313,7 +363,7 @@ void DialSkin::weather_(Display &d, const Model &m) {
     text(d, f_text_, 272, sy, ink(), l);
     sy += 18;
   }
-  text(d, f_small_, 272, sy, ink(105), fit_phrase(f_small_, m.fc_detail, 120));
+  text(d, f_small_, 272, sy, MUTED, fit_phrase(f_small_, m.fc_detail, 120));
 
   fill_rect(d, 272, 162, 16, 8, tone(196));
   text(d, f_small_, 296, 170, ink(), fit(f_small_, T.night, 96));
@@ -329,7 +379,7 @@ void DialSkin::weather_(Display &d, const Model &m) {
     p.push_back(std::string(T.wind) + " " + m.fc_wind);
   if (!m.fc_humidity.empty())
     p.push_back(m.fc_humidity);
-  text(d, f_small_, 272, 284, ink(105), fit(f_small_, join_dot(p), 120));
+  text(d, f_small_, 272, 284, MUTED, fit(f_small_, join_dot(p), 120));
 }
 
 // ------------------------------------------------------------------ TIMER
@@ -363,7 +413,7 @@ void DialSkin::timer_(Display &d, const Model &m) {
   text(d, f_label_, (int) cx, (int) cy - 34, ink(), fit(f_label_, upper(m.timer_name), 120), Align::CENTER, paper(), 2);
   fill_rect(d, 155, 181, 90, 30, paper());
   stroke_rect(d, 154, 180, 92, 31, ink());
-  fixed_digits(d, f_big_, (int) cx, (int) cy + 52, ink(), mmss(m.timer_remaining));
+  fixed_digits(d, f_big_, (int) cx, (int) cy + 52, ink(), strip0(mmss(m.timer_remaining)));
 
   hint(d, f_small_, Sym::UP, "+1 min", 16, 290);
   hint(d, f_small_, Sym::DOT, T.stop, 200, 290, Align::CENTER);

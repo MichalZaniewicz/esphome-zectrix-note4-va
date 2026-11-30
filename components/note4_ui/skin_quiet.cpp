@@ -7,7 +7,23 @@ namespace note4_ui {
 using namespace efgh;
 
 namespace {
-const int ANSWER_LINES = 5;
+// Whispers on the 16-grey pages (day, forecast): the lightest grey that still
+// reads at 12-13 px on the panel. Conversation screens are 1-bit, so they use
+// black outright.
+const Color MUTED = ink(80);
+// Hairline under the clock: grey on 16 greys, black on a 1-bit partial (a
+// tone would turn into a dotted raster there).
+const Color RULE = ink(150);
+
+const int ANS_X = 16, ANS_W = 368;
+// The top line: the day page's date sits on this baseline; on LISTEN, THINK
+// and ANSWER the conversation steps do. Marks on Instrument Sans 13's x-height.
+const int TOP_Y = 36, STRIP_CY = 32;
+
+// Left edge of uu::steps_strip at the right margin, for the THINK live rect.
+int strip_left(Font *f, const Model &m) {
+  return 384 - uu::steps_strip_width(f, m, 0, false);
+}
 }  // namespace
 
 void QuietSkin::draw(Display &d, Screen s, const Model &m) {
@@ -38,18 +54,17 @@ std::vector<Rect> QuietSkin::live_regions(Screen s, const Model &m) const {
     case Screen::IDLE: {
       std::vector<Rect> r{{8, 52, 384, 128}};
       if (m.timer_active)
-        r.push_back({260, 226, 126, 32});
+        r.push_back({260, 226, 126, 32});  // the minutes, once a minute
       return r;
     }
     case Screen::LISTEN:
       return {{12, 90, 376, 120}, {150, 224, 100, 22}};
-    case Screen::THINK:
-      return {{12, 214, 376, 44}};
-    case Screen::ANSWER: {
-      AnswerLayout a = layout_answer(f_body_, m.answer, 368, ANSWER_LINES, m.answer_words_shown);
-      int asc = f_body_->get_baseline();
-      return typing_regions(a, 10, 384, 102, 34, asc + 1, f_body_->get_height() - asc);
+    case Screen::THINK: {  // the step (1 -> 2): the strip's marks, the step in words
+      const int sx = strip_left(f_small_, m) - 2;
+      return {{sx, 22, 388 - sx, 20}, {12, 156, 376, 20}};
     }
+    case Screen::ANSWER:
+      return uu::answer_rects(this->answer_type_(m), m, ANS_X, ANS_W);
     case Screen::TIMER:
       return {{16, 76, 368, 124}, {12, 216, 376, 10}};
     default:
@@ -60,37 +75,39 @@ std::vector<Rect> QuietSkin::live_regions(Screen s, const Model &m) const {
 // ------------------------------------------------------------------ IDLE
 void QuietSkin::idle_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_small_, 16, 36, ink(105), fit(f_small_, cap_first(m.weekday) + ", " + m.date, 200));
+  text(d, f_small_, 16, TOP_Y, MUTED, fit(f_small_, cap_first(m.weekday) + ", " + m.date, 200));
   std::string w = temp_str(m.temp_now);
   if (!m.condition.empty())
     w += " · " + lower(first_part(m.condition));
-  text(d, f_small_, 384, 36, ink(105), fit(f_small_, w, 160), Align::RIGHT);
+  text(d, f_small_, 384, TOP_Y, MUTED, fit(f_small_, w, 160), Align::RIGHT);
 
   fixed_digits(d, f_huge_, 12 + measure(f_huge_, "00:00") / 2, 170, ink(), hhmm(m.hour, m.minute));
-  fill_rect(d, 16, 192, 368, 1, tone(185));
+  hline(d, 16, 384, 192, RULE);
 
   // three quiet columns: next, now, timer
-  text(d, f_tiny_, 16, 220, ink(110), fit(f_tiny_, T.next, 116));
+  text(d, f_tiny_, 16, 220, MUTED, fit(f_tiny_, T.next, 116));
   if (m.next_time.empty() && m.next_title.empty()) {
     text(d, f_body_, 16, 252, ink(), "—");
-    text(d, f_small_, 16, 274, ink(110), fit(f_small_, lower(T.nothing_more_today), 116));
+    text(d, f_small_, 16, 274, MUTED, fit(f_small_, lower(T.nothing_more_today), 116));
   } else {
     text(d, f_body_, 16, 252, ink(), fit(f_body_, m.next_time, 116));
-    text(d, f_small_, 16, 274, ink(110), fit(f_small_, m.next_title, 116));
+    text(d, f_small_, 16, 274, MUTED, fit(f_small_, m.next_title, 116));
   }
 
   this->now_col_(d, m);
 
   const int x = 264;
   if (m.timer_active) {
-    text(d, f_tiny_, x, 220, ink(110), fit(f_tiny_, cap_first(m.timer_name), 116));
-    text(d, f_body_, x, 252, ink(), mmss(m.timer_remaining));
+    // Whole minutes: the page is refreshed once a minute for a timer; the
+    // seconds are on the timer screen.
+    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, cap_first(m.timer_name), 116));
+    text(d, f_body_, x, 252, ink(), uu::timer_minutes(m));
     if (!m.timer_end.empty())
-      text(d, f_small_, x, 274, ink(110), subst(T.until, m.timer_end));
+      text(d, f_small_, x, 274, MUTED, subst(T.until, m.timer_end));
   } else {
-    text(d, f_tiny_, x, 220, ink(110), fit(f_tiny_, T.say, 116));
+    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, T.say, 116));
     text(d, f_body_, x, 252, ink(), fit(f_body_, subst(T.quoted, m.wake_word), 116));
-    text(d, f_small_, x, 274, ink(110), fit(f_small_, T.and_ask, 116));
+    text(d, f_small_, x, 274, MUTED, fit(f_small_, T.and_ask, 116));
   }
 }
 
@@ -99,7 +116,7 @@ void QuietSkin::now_col_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   const int x = 140, w = 116;
   if (m.now_level == NowLevel::BRIEF) {
-    text(d, f_tiny_, x, 220, ink(110), T.today);
+    text(d, f_tiny_, x, 220, MUTED, T.today);
     auto l = wrap_n(f_small_, brief_text(m), w, 4);
     for (size_t i = 0; i < l.size(); i++)
       text(d, f_small_, x, 238 + (int) i * 16, ink(), l[i]);
@@ -108,7 +125,7 @@ void QuietSkin::now_col_(Display &d, const Model &m) {
   bool alarm = m.now_level == NowLevel::ALARM;
   Color bg = alarm ? ink() : paper();
   Color fg = alarm ? paper() : ink();
-  Color dim = alarm ? paper() : ink(110);
+  Color dim = alarm ? paper() : MUTED;
   int tx = x, tw = w;
   if (alarm) {
     fill_rect(d, 134, 200, 124, 98, ink());
@@ -116,92 +133,116 @@ void QuietSkin::now_col_(Display &d, const Model &m) {
     tw = 108;
   }
   text(d, f_tiny_, tx, 220, dim, alarm ? T.alarm : T.now, Align::LEFT, bg);
-  if (measure(f_body_, m.now_title) <= tw) {
-    text(d, f_body_, tx, 252, fg, m.now_title, Align::LEFT, bg);
-    std::string sub = m.now_body.empty() ? m.now_detail : m.now_body;
-    text(d, f_small_, tx, 274, dim, fit(f_small_, sub, tw), Align::LEFT, bg);
-  } else {
-    auto l = wrap_n(f_body_, m.now_title, tw, 2);
-    for (size_t i = 0; i < l.size(); i++)
-      text(d, f_body_, tx, 248 + (int) i * 28, fg, l[i], Align::LEFT, bg);
+  // A title that takes two lines whole gets them; a longer one (an entity's
+  // name, "Szkoła Kacpra ...") is cut to one line so the body under it (the
+  // grade, the room) still shows.
+  const auto two = wrap(f_body_, m.now_title, tw);
+  bool fits2 = two.size() == 2;
+  for (const auto &l : two)
+    fits2 = fits2 && measure(f_body_, l) <= tw;
+  if (fits2 && measure(f_body_, m.now_title) > tw) {
+    for (size_t i = 0; i < two.size(); i++)
+      text(d, f_body_, tx, 248 + (int) i * 28, fg, two[i], Align::LEFT, bg);
+    return;
   }
+  text(d, f_body_, tx, 252, fg, fit_phrase(f_body_, m.now_title, tw), Align::LEFT, bg);
+  std::string sub = m.now_body.empty() ? m.now_detail : m.now_body;
+  text(d, f_small_, tx, 274, dim, fit_phrase(f_small_, sub, tw), Align::LEFT, bg);
 }
 
 // ------------------------------------------------------------------ LISTEN
-// Just the voice: a thin waveform in the middle, the rest whispered.
+// Just the voice: a thin waveform in the middle, the rest whispered. The
+// conversation steps sit on the top line, where the day page has its date.
+// Everything is black: conversation screens are refreshed 1-bit.
 void QuietSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_italic_, 200, 64, ink(105), T.listening, Align::CENTER);
+  uu::steps_strip(d, f_small_, m, 384, TOP_Y, STRIP_CY, true, ink(), paper(), 0, false);
+  text(d, f_italic_, 200, 72, ink(), T.listening, Align::CENTER);
   for (size_t i = 0; i < m.mic_history.size(); i++) {
     float v = clampf(m.mic_history[i], 0, 1);
     int h = std::max(2, (int) lroundf(2 + v * 110));
     fill_rect(d, 16 + (int) i * 4, 150 - h / 2, 2, h, ink());
   }
-  text(d, f_small_, 200, 240, ink(110), mmss(m.listen_seconds), Align::CENTER);
-  text(d, f_tiny_, 200, 266, ink(120), fit(f_tiny_, std::string(T.speak_naturally) + ". " + T.stop_when_quiet, 368),
+  char b[8];
+  snprintf(b, sizeof(b), "%d:%02d", m.listen_seconds / 60, m.listen_seconds % 60);
+  text(d, f_small_, 200, 240, ink(), b, Align::CENTER);
+  text(d, f_tiny_, 200, 266, ink(), fit(f_tiny_, std::string(T.speak_naturally) + ". " + T.stop_when_quiet, 368),
        Align::CENTER);
-  text(d, f_small_, 200, 288, ink(120), std::string(T.finish) + "          " + T.cancel, Align::CENTER);
+  text(d, f_small_, 200, 288, ink(), std::string(T.finish) + "          " + T.cancel, Align::CENTER);
+}
+
+// The head THINK and ANSWER share, so the answer is written into the page
+// that was thinking: the steps on the top line, the question in italics, one
+// hairline under it.
+void QuietSkin::conv_head_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  uu::steps_strip(d, f_small_, m, 384, TOP_Y, STRIP_CY, live, ink(), paper(), 0, false);
+  const std::string q = m.question.empty() ? std::string("…") : m.question;
+  text(d, f_italic_, ANS_X, 74, ink(), fit_phrase(f_italic_, subst(T.quoted, q), ANS_W));
+  hline(d, ANS_X, ANS_X + ANS_W, 90, ink());
 }
 
 // ------------------------------------------------------------------ THINK
-// The heard question is the one big thing; a hairline shows how far it got.
+// The steps are on the top line; the page says what is happening, in words,
+// where the answer will be written, "Thinking…" at the answer's largest size.
 void QuietSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_italic_, 200, 64, ink(105), T.heard, Align::CENTER);
-  auto q = wrap_n(f_body_, m.question.empty() ? std::string("…") : m.question, 340, 3);
-  int y0 = 150 - (int) (q.size() - 1) * 17;
-  for (size_t i = 0; i < q.size(); i++)
-    text(d, f_body_, 200, y0 + (int) i * 34, ink(), q[i], Align::CENTER);
-
-  int st = clampi(m.pipeline_step, 0, 2);
-  hline(d, 16, 384, 222, ink());
-  fill_rect(d, 16, 221, (int) lroundf(368 * (st + 0.5f) / 3.0f), 3, ink());
-  text(d, f_small_, 200, 250, ink(110), std::string(T.steps[st]) + "…", Align::CENTER);
-  text(d, f_small_, 200, 288, ink(120), T.cancel, Align::CENTER);
+  this->conv_head_(d, m, true);
+  text(d, f_say_xl_, ANS_X, 139, ink(), fit(f_say_xl_, T.thinking, ANS_W));
+  const int st = clampi(m.pipeline_step, 0, 2);
+  text(d, f_small_, ANS_X, 170, ink(), std::string(T.steps[st]) + "…");
+  text(d, f_small_, 200, 288, ink(), T.cancel, Align::CENTER);
 }
 
 // ------------------------------------------------------------------ ANSWER
+// The answer's type follows its length: a word or two large, a sentence or a
+// few at the body size, a paragraph a size down, a long reply in the small
+// sans. Every size's first cap top sits 16 px under the hairline (y 106); the
+// lines stop above the facts line (y 286) or the page edge.
+uu::AnswerType QuietSkin::answer_type_(const Model &m) const {
+  const bool facts = !m.facts.empty();
+  const uu::AnswerType types[] = {
+      {f_say_xl_, 46, 139, 52, 3},
+      {f_body_, 28, 127, 33, 5},
+      {f_say_s_, 22, 122, 27, facts ? 6 : 7},
+      {f_small_, 13, 116, 18, facts ? 9 : 10},
+  };
+  return uu::pick_answer_type(m, types, 4, ANS_W);
+}
+
 void QuietSkin::answer_(Display &d, const Model &m) {
-  const Strings &T = *m.tr;
-  if (!m.question.empty())
-    text(d, f_italic_, 16, 52, ink(105), fit(f_italic_, subst(T.quoted, m.question), 368));
-  AnswerLayout a = layout_answer(f_body_, m.answer, 368, ANSWER_LINES, m.answer_words_shown);
-  for (size_t i = 0; i < a.lines.size(); i++)
-    text(d, f_body_, 16, 102 + (int) i * 34, ink(), a.lines[i]);
-  if (a.cur >= 0) {
-    const std::string &l = a.lines[a.cur];
-    int x = l.empty() ? 16 : std::min(16 + measure(f_body_, l) + 4, 386);
-    fill_rect(d, x, 102 + a.cur * 34 - 22, 2, 27, ink());
-  }
-  fill_rect(d, 16, 258, 368, 1, tone(185));
+  this->conv_head_(d, m, false);
+  uu::draw_answer(d, this->answer_type_(m), m, ANS_X, ANS_W, ink(), paper());
   std::vector<std::string> facts;
   for (const auto &f : m.facts)
     facts.push_back(f.second.empty() ? f.first : f.first + " " + f.second);
-  text(d, f_tiny_, 16, 284, ink(115), fit(f_tiny_, join_dot(facts), 368));
+  text(d, f_small_, ANS_X, 286, ink(), fit(f_small_, join_dot(facts), ANS_W));
 }
 
 // ------------------------------------------------------------------ WEATHER
 void QuietSkin::weather_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_small_, 16, 36, ink(105), fit(f_small_, std::string(T.tomorrow) + ", " + lower_name(T, m.fc_day), 368));
+  text(d, f_small_, 16, TOP_Y, MUTED, fit(f_small_, std::string(T.tomorrow) + ", " + lower_name(T, m.fc_day), 368));
+  // The high on 166, not 158: its numerals reach ~114 px up and nearly
+  // touched the date line.
   std::string hi = temp_str(m.fc_hi), lo = "/ " + temp_str(m.fc_lo);
-  text(d, f_huge_, 10, 158, ink(), hi);
+  text(d, f_huge_, 10, 166, ink(), hi);
   int w = measure(f_huge_, hi);
-  text(d, f_italic_, 16 + w, 158, ink(130), lo);
+  text(d, f_italic_, 16 + w, 166, MUTED, lo);
   int sx = std::max(236, 16 + w + measure(f_italic_, lo) + 16);
   // Summary wraps (up to three lines, the column is narrow) rather than ending
-  // in an ellipsis, block centred on the old single-line baseline; the detail
-  // follows under it for as long as it stays clear of the chart.
+  // in an ellipsis, block centred on the high's middle; the detail follows
+  // under it for as long as it stays clear of the chart.
   auto sum = wrap_n(f_body_, m.fc_summary, 384 - sx, 3);
-  int sy = 104 - 13 * ((int) sum.size() - 1);
+  int sy = 110 - 13 * ((int) sum.size() - 1);
   for (const auto &l : sum) {
     text(d, f_body_, sx, sy, ink(), l);
     sy += 26;
   }
   for (const auto &l : wrap_n(f_small_, m.fc_detail, 384 - sx, 2)) {
-    if (sy - 4 > 176)
+    if (sy - 4 > 182)
       break;
-    text(d, f_small_, sx, sy - 4, ink(110), l);
+    text(d, f_small_, sx, sy - 4, MUTED, l);
     sy += 17;
   }
 
@@ -225,10 +266,12 @@ void QuietSkin::weather_(Display &d, const Model &m) {
     if (bh > 0)
       fill_rect(d, (int) lroundf(X(h)) - 1, 262 - bh, 2, bh, tone(140));
   }
-  text(d, f_tiny_, (int) X(6), 278, ink(120), "6:00");
-  text(d, f_tiny_, (int) X(12), 278, ink(120), "12:00", Align::CENTER);
-  text(d, f_tiny_, (int) X(18), 278, ink(120), "18:00", Align::CENTER);
-  text(d, f_tiny_, (int) X(24), 278, ink(120), "24:00", Align::RIGHT);
+  // Hours and the footer a little higher than before: the footer's descenders
+  // sat on the page edge.
+  text(d, f_tiny_, (int) X(6), 276, MUTED, "6:00");
+  text(d, f_tiny_, (int) X(12), 276, MUTED, "12:00", Align::CENTER);
+  text(d, f_tiny_, (int) X(18), 276, MUTED, "18:00", Align::CENTER);
+  text(d, f_tiny_, (int) X(24), 276, MUTED, "24:00", Align::RIGHT);
 
   std::vector<std::string> p;
   if (!m.fc_wind.empty())
@@ -237,19 +280,20 @@ void QuietSkin::weather_(Display &d, const Model &m) {
     p.push_back(lower(T.humidity) + " " + m.fc_humidity);
   if (!m.fc_sunset.empty())
     p.push_back(lower(T.sunset) + " " + m.fc_sunset);
-  text(d, f_tiny_, 16, 296, ink(115), fit(f_tiny_, join_dot(p), 368));
+  text(d, f_tiny_, 16, 293, MUTED, fit(f_tiny_, join_dot(p), 368));
 }
 
 // ------------------------------------------------------------------ TIMER
+// Black throughout: the timer screen is refreshed 1-bit.
 void QuietSkin::timer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_italic_, 200, 64, ink(105), fit(f_italic_, cap_first(m.timer_name), 360), Align::CENTER);
+  text(d, f_italic_, 200, 64, ink(), fit(f_italic_, cap_first(m.timer_name), 360), Align::CENTER);
   fixed_digits(d, f_huge_, 200, 192, ink(), strip0(mmss(m.timer_remaining)));
   hline(d, 16, 384, 222, ink());
   fill_rect(d, 16, 221, (int) lroundf(368 * timer_frac(m)), 3, ink());
   if (!m.timer_end.empty())
-    text(d, f_small_, 200, 250, ink(110), subst(T.until, m.timer_end), Align::CENTER);
-  text(d, f_small_, 200, 288, ink(120), std::string("+1 min       ") + T.stop + "       " + T.pause, Align::CENTER);
+    text(d, f_small_, 200, 250, ink(), subst(T.until, m.timer_end), Align::CENTER);
+  text(d, f_small_, 200, 288, ink(), std::string("+1 min       ") + T.stop + "       " + T.pause, Align::CENTER);
 }
 
 }  // namespace note4_ui

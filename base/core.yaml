@@ -397,6 +397,10 @@ esphome:
     # stands down (see `ui_ready`).
     - priority: -500
       then:
+        # The battery now, not at the first 30 s poll: the first page used to
+        # show "–" where the percentage goes.
+        - component.update: battery_voltage
+        - component.update: battery_percent
         - lambda: |-
             id(ui).set_gray_enabled(id(gray16).state);
             id(ui).set_gray_live(id(gray16).state);
@@ -1431,6 +1435,11 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
+  # Minutes left on the timer as last drawn on the page of the day.
+  - id: idle_timer_minutes
+    type: int
+    restore_value: false
+    initial_value: "-1"
 
 script:
   # --- SCREEN -----------------------------------------------------------------
@@ -1761,7 +1770,17 @@ script:
           const auto scr = id(ui).screen();
           if (scr == note4_ui::Screen::TIMER && !m.timer_active) id(ui).show(note4_ui::Screen::IDLE);
           else if (scr == note4_ui::Screen::IDLE && was != m.timer_active) id(ui).changed(false);
-          else if (scr == note4_ui::Screen::IDLE || scr == note4_ui::Screen::TIMER) id(ui).changed(true);
+          else if (scr == note4_ui::Screen::TIMER) id(ui).changed(true);
+          else if (scr == note4_ui::Screen::IDLE) {
+            // The page of the day shows whole minutes left (uu::timer_minutes):
+            // a partial every second there, plus the grey page renewed every
+            // 30 of them (6.6 s of flashing), was the cost of a running timer.
+            const int mins = note4_ui::uu::timer_minutes_left(m);
+            if (mins != id(idle_timer_minutes)) {
+              id(idle_timer_minutes) = mins;
+              id(ui).changed(true);
+            }
+          }
 
   # --- AUDIO ------------------------------------------------------------------
 

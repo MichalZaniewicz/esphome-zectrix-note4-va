@@ -2,7 +2,9 @@
 // timerA) and note4-makiety.html (drawListen, drawTyping).
 #include "skin_paper.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "ui_util.h"
 
@@ -16,15 +18,41 @@ namespace {
 const Color K = ink(0);
 const Color WH = ink(255);
 
-// Answer block geometry (drawTyping).
-const int ANS_X = 16, ANS_Y = 104, ANS_PITCH = 29, ANS_LINES = 6, ANS_W = 368;
+const int ANS_X = 16, ANS_W = 368;
+
+// The question card THINK and ANSWER share; the answer is written under it.
+const int Q_Y = 32, Q_H = 48;
+
+// The conversation steps in the status bar: small caps, baseline 15, marks
+// centred on the caps.
+const int STEP_Y = 15, STEP_CY = 11;
+const float STEP_LS = 1.3f;
+
+// "7:32": minutes without a leading zero.
+std::string mss(int s) {
+  s = std::max(0, s);
+  char b[16];
+  snprintf(b, sizeof(b), "%d:%02d", s / 60, s % 60);
+  return b;
+}
+
+// Width of uu::steps_strip's line (text, marks and gaps), for the live rect.
+int strip_width(Font *f, const Model &m) {
+  return steps_strip_width(f, m, STEP_LS);
+}
 
 }  // namespace
 
 // ---------------------------------------------------------------------------
-void PaperSkin::status_(Display &d, const Model &m, const std::string &left, bool inv) {
+void PaperSkin::status_(Display &d, const Model &m, const std::string &left, bool inv, int steps) {
   const Color fg = inv ? WH : K, bg = inv ? K : paper();
   text(d, f_.l10b, 16, 15, fg, left, Align::LEFT, bg, 1.4f);
+  hline(d, 0, W, 22, fg);
+  if (steps >= 0) {
+    // In a conversation the steps take the place of the status icons.
+    steps_strip(d, f_.l9b, m, 384, STEP_Y, STEP_CY, steps > 0, fg, bg, STEP_LS);
+    return;
+  }
   // battery
   stroke_rect(d, 362, 6, 19, 10, fg);
   fill_rect(d, 381, 9, 2, 4, fg);
@@ -48,7 +76,6 @@ void PaperSkin::status_(Display &d, const Model &m, const std::string &left, boo
   polyline(d, {{294.5f, 11}, {300.5f, 5.5f}, {306.5f, 11}, {306.5f, 16.5f}, {294.5f, 16.5f}, {294.5f, 11}}, 1.3f, fg);
   if (m.ha)
     fill_rect(d, 299, 12, 2, 4, fg);
-  hline(d, 0, W, 22, fg);
 }
 
 // ---------------------------------------------------------------------------
@@ -58,10 +85,10 @@ void PaperSkin::draw(Display &d, Screen s, const Model &m) {
       idle_(d, m);
       break;
     case Screen::LISTEN:
-      listen_(d, m, false);
+      listen_(d, m);
       break;
     case Screen::THINK:
-      listen_(d, m, true);
+      think_(d, m);
       break;
     case Screen::ANSWER:
       answer_(d, m);
@@ -72,25 +99,27 @@ void PaperSkin::draw(Display &d, Screen s, const Model &m) {
     case Screen::TIMER:
       timer_(d, m);
       break;
+    default:
+      break;
   }
 }
 
 std::vector<Rect> PaperSkin::live_regions(Screen s, const Model &m) const {
   switch (s) {
     case Screen::IDLE: {
-      std::vector<Rect> r{{10, 30, 240, 84}};
+      std::vector<Rect> r{{10, 36, 240, 72}};
       if (m.timer_active)
-        r.push_back({264, 201, 121, 85});
+        r.push_back({264, 197, 121, 85});
       return r;
     }
     case Screen::LISTEN:
-      return {{12, 124, 376, 90}, {328, 66, 60, 22}};
-    case Screen::THINK:
-      return {{12, 190, 376, 72}};
-    case Screen::ANSWER: {
-      AnswerLayout L = layout_answer(f_.answer, m, ANS_W, ANS_LINES);
-      return typing_rects(L, 10, 380, ANS_Y, ANS_PITCH, 24, 32);
+      return {{12, 124, 376, 90}, {328, 68, 60, 24}};
+    case Screen::THINK: {  // the steps in the status bar, the step in words
+      const int sw = strip_width(f_.l9b, m);
+      return {{384 - sw - 4, 2, sw + 8, 19}, {12, 144, 376, 24}};
     }
+    case Screen::ANSWER:
+      return answer_rects(answer_type_(m), m, ANS_X, ANS_W);
     case Screen::TIMER:
       return {{102, 60, 196, 196}};
     default:
@@ -102,9 +131,9 @@ std::vector<Rect> PaperSkin::live_regions(Screen s, const Model &m) const {
 void PaperSkin::idle_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   status_(d, m, upper(m.room), false);
-  text(d, f_.clock, 13, 106, K, hhmm(m.hour, m.minute));
-  text(d, f_.date, 16, 133, K, fit(f_.date, m.weekday + ", " + m.date, 236));
-  dotted_vline(d, 256, 32, 142, K);
+  text(d, f_.clock, 13, 102, K, hhmm(m.hour, m.minute));
+  text(d, f_.date, 16, 129, K, fit(f_.date, m.weekday + ", " + m.date, 236));
+  dotted_vline(d, 256, 32, 138, K);
 
   // weather now
   IconStyle st;
@@ -114,30 +143,30 @@ void PaperSkin::idle_(Display &d, const Model &m) {
   } else {
     weather_icon(d, m.condition_icon, 318, 66, 36, st);
   }
-  text(d, f_.temp, 270, 128, K, deg(m.temp_now));
+  text(d, f_.temp, 270, 124, K, deg(m.temp_now));
   if (!std::isnan(m.temp_hi) || !std::isnan(m.temp_lo)) {  // optional sensors: nothing to show without them
-    sym(d, Sym::UP, 316, 115, 7, K);
-    text(d, f_.l11b, 327, 117, K, deg(m.temp_hi));
-    sym(d, Sym::DOWN, 316, 129, 7, K);
-    text(d, f_.l11b, 327, 131, K, deg(m.temp_lo));
+    sym(d, Sym::UP, 316, 111, 7, K);
+    text(d, f_.l11b, 327, 113, K, deg(m.temp_hi));
+    sym(d, Sym::DOWN, 316, 125, 7, K);
+    text(d, f_.l11b, 327, 127, K, deg(m.temp_lo));
   }
-  text(d, f_.l11, 270, 145, K, fit_phrase(f_.l11, m.condition, 384 - 270));
+  text(d, f_.l11, 270, 141, K, fit_phrase(f_.l11, m.condition, 384 - 270));
 
   // day timeline 06-22
   auto X = [](float h) { return (int) std::lround(16 + (h - 6) / 16 * 368); };
-  const int ay = 180;
+  const int ay = 176;
   const float nh = now_hours(m);
-  fill_rect(d, 16, 162, X(nh) - 16, ay - 162, tone(214));
+  fill_rect(d, 16, ay - 18, X(nh) - 16, 18, tone(214));
   for (const auto &e : m.events) {
     float a = std::max(6.0f, e.start_h), b = std::min(22.0f, e.end_h);
     if (b <= a)
       continue;
     int x0 = X(a), w = std::max(2, X(b) - x0);
     if (b - a > 1.0f) {  // long blocks lighter
-      fill_rect(d, x0, 165, w, 11, tone(120));
-      stroke_rect(d, x0, 165, w, 11, K);
+      fill_rect(d, x0, ay - 15, w, 11, tone(120));
+      stroke_rect(d, x0, ay - 15, w, 11, K);
     } else {
-      fill_rect(d, x0, 165, w, 11, K);
+      fill_rect(d, x0, ay - 15, w, 11, K);
     }
   }
   hline(d, 16, 384, ay, K);
@@ -148,32 +177,27 @@ void PaperSkin::idle_(Display &d, const Model &m) {
       text(d, f_.l10b, X(h), ay + 15, K, std::to_string(h), Align::CENTER);
   }
   const int nx = X(nh);
-  fill_poly(d, {{nx - 5.0f, 156}, {nx + 5.0f, 156}, {(float) nx, 162}}, K);
-  vline(d, nx, 160, ay, K);
+  fill_poly(d, {{nx - 5.0f, ay - 24.0f}, {nx + 5.0f, ay - 24.0f}, {(float) nx, ay - 18.0f}}, K);
+  vline(d, nx, ay - 20, ay, K);
 
-  // cards
-  const int cy = 203, ch = 81, cw = 117, xs[3] = {16, 141, 266};
-  stroke_round(d, xs[0], cy, cw, ch, 6, K);
-  text(d, f_.l9b, xs[0] + 10, cy + 16, K, upper(T.next), Align::LEFT, paper(), 1.3f);
-  if (!m.next_title.empty() || !m.next_time.empty()) {
-    text(d, f_.next, xs[0] + 10, cy + 43, K, m.next_time);
-    text(d, f_.l13, xs[0] + 10, cy + 60, K, fit(f_.l13, m.next_title, cw - 20));
-    text(d, f_.l11i, xs[0] + 10, cy + 74, K, fit(f_.l11i, m.next_in, cw - 20));
-  } else {
-    text(d, f_.next, xs[0] + 10, cy + 43, K, "–");
-    text(d, f_.l13, xs[0] + 10, cy + 60, K, fit(f_.l13, T.nothing_more, cw - 20));
-    text(d, f_.l11i, xs[0] + 10, cy + 74, K, fit(f_.l11i, T.in_calendar, cw - 20));
-  }
-
+  // cards: 8 px under the hour labels, 8 px over the footer line
+  const int cy = 199, ch = 81, cw = 117, xs[3] = {16, 141, 266};
+  next_card_(d, m, xs[0], cy, cw);
   now_card_(d, m, xs[1], cy, cw, ch);
 
   if (m.timer_active) {
+    // Whole minutes: the page is refreshed once a minute for a running timer,
+    // and the bar follows the minutes so it does not lag behind them.
     fill_round(d, xs[2], cy, cw, ch, 6, K);
     text(d, f_.l9b, xs[2] + 10, cy + 16, WH, upper(T.timer), Align::LEFT, K, 1.3f);
-    text(d, f_.card, xs[2] + 10, cy + 46, WH, mmss(m.timer_remaining), Align::LEFT, K);
+    const std::string n = std::to_string(timer_minutes_left(m));
+    text(d, f_.card, xs[2] + 10, cy + 46, WH, n, Align::LEFT, K);
+    text(d, f_.l13, xs[2] + 10 + measure(f_.card, n) + 5, cy + 46, WH, "min", Align::LEFT, K);
     text(d, f_.l13, xs[2] + 10, cy + 63, WH, fit(f_.l13, m.timer_name, cw - 20), Align::LEFT, K);
+    const float fr =
+        m.timer_total > 0 ? std::min(1.0f, timer_minutes_left(m) * 60.0f / (float) m.timer_total) : 0.0f;
     stroke_rect(d, xs[2] + 10, cy + 69, cw - 20, 6, WH);
-    fill_rect(d, xs[2] + 11, cy + 70, (int) std::lround((cw - 22) * timer_frac(m)), 4, WH);
+    fill_rect(d, xs[2] + 11, cy + 70, (int) std::lround((cw - 22) * fr), 4, WH);
   } else {
     // No timer: tomorrow at a glance.
     stroke_round(d, xs[2], cy, cw, ch, 6, K);
@@ -184,7 +208,34 @@ void PaperSkin::idle_(Display &d, const Model &m) {
     text(d, f_.l11i, xs[2] + 10, cy + 77, K, fit_phrase(f_.l11i, m.fc_detail, cw - 20));
   }
 
-  text(d, f_.l10b, 200, 297, K, subst(T.say_wake, m.wake_word), Align::CENTER, paper(), 0.8f);
+  text(d, f_.l10b, 200, 295, K, subst(T.say_wake, m.wake_word), Align::CENTER, paper(), 0.8f);
+}
+
+// "Next": the time, the title, how long until it. A title too long for one
+// line takes two, and "in 1 h" moves up beside the time (or goes, when even
+// that is too narrow), rather than cutting the title.
+void PaperSkin::next_card_(Display &d, const Model &m, int x, int y, int w) {
+  const Strings &T = *m.tr;
+  const int tx = x + 10, tw = w - 20;
+  stroke_round(d, x, y, w, 81, 6, K);
+  text(d, f_.l9b, tx, y + 16, K, upper(T.next), Align::LEFT, paper(), 1.3f);
+  if (m.next_title.empty() && m.next_time.empty()) {
+    text(d, f_.next, tx, y + 43, K, "–");
+    text(d, f_.l13, tx, y + 60, K, fit(f_.l13, T.nothing_more, tw));
+    text(d, f_.l11i, tx, y + 74, K, fit(f_.l11i, T.in_calendar, tw));
+    return;
+  }
+  text(d, f_.next, tx, y + 43, K, m.next_time);
+  if (measure(f_.l13, m.next_title) <= tw) {
+    text(d, f_.l13, tx, y + 60, K, m.next_title);
+    text(d, f_.l11i, tx, y + 74, K, fit(f_.l11i, m.next_in, tw));
+    return;
+  }
+  auto lines = wrap_lines(f_.l13, m.next_title, tw, 2);
+  for (size_t i = 0; i < lines.size(); i++)
+    text(d, f_.l13, tx, y + 60 + (int) i * 14, K, lines[i]);
+  if (measure(f_.next, m.next_time) + 6 + measure(f_.l11i, m.next_in) <= tw)
+    text(d, f_.l11i, x + w - 10, y + 43, K, m.next_in, Align::RIGHT);
 }
 
 // The "Now" card: BRIEF as the mockup (italic sentence), TODO as a framed
@@ -222,22 +273,52 @@ void PaperSkin::now_card_(Display &d, const Model &m, int x, int y, int w, int h
 }
 
 // ---------------------------------------------------------------------------
+// The head THINK and ANSWER share: the steps in the status bar, the question
+// in a framed card like the page of the day's, the answer written under it.
+// Pure white: these screens refresh 1-bit, where a grey band dithers the
+// italic into dots.
+void PaperSkin::conv_head_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  status_(d, m, hhmm(m.hour, m.minute), false, live ? 1 : 0);
+  stroke_round(d, 16, Q_Y, 368, Q_H, 6, K);
+  text(d, f_.l9b, 26, Q_Y + 16, K, upper(T.question), Align::LEFT, paper(), 1.6f);
+  const std::string q = m.question.empty() ? std::string("…") : m.question;
+  text(d, f_.question, 26, Q_Y + 39, K, fit(f_.question, subst(T.quoted, q), 348));
+}
+
+// THINK. The steps are in the status bar; the page says what is happening,
+// in words, where the answer will be written.
+void PaperSkin::think_(Display &d, const Model &m) {
+  const Strings &T = *m.tr;
+  conv_head_(d, m, true);
+  text(d, f_.big, 16, 131, K, T.thinking);
+  const int step = std::max(0, std::min(2, m.pipeline_step));
+  text(d, f_.date, 17, 161, K, std::string(T.steps[step]) + "…");
+  hline(d, 16, 384, 264, K);
+  keycap(d, f_.l12b, Sym::DOWN, T.cancel, 384, 289, Align::RIGHT);
+}
+
+// The answer's type follows its length: the largest size the whole answer
+// fits at, chosen from the complete answer so it never changes while being
+// typed. Each first cap top sits 16 px under the question card; the last
+// line keeps clear of the footer rule (264).
+AnswerType PaperSkin::answer_type_(const Model &m) const {
+  const AnswerType types[] = {
+      {f_.say_xl, 46, 128, 54, 2},  // a word or two
+      {f_.say_l, 32, 119, 39, 4},   // a sentence
+      {f_.answer, 22, 112, 28, 6},  // a few sentences
+      // A long reply steps down once more before anything is cut.
+      {f_.title, 16, 108, 20, 8},
+  };
+  return pick_answer_type(m, types, 4, ANS_W);
+}
+
+// ANSWER. The question card on top, the answer as large as it fits, the key
+// facts in the footer.
 void PaperSkin::answer_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  status_(d, m, hhmm(m.hour, m.minute) + " · " + upper(m.room), false);
-  const Color band = tone(238);
-  fill_rect(d, 0, 23, W, 48, band);
-  hline(d, 0, W, 71, K);
-  text(d, f_.l9b, 16, 40, K, upper(T.question), Align::LEFT, band, 1.6f);
-  text(d, f_.question, 16, 61, K, fit(f_.question, subst(T.quoted, m.question), 368), Align::LEFT, band);
-
-  AnswerLayout L = layout_answer(f_.answer, m, ANS_W, ANS_LINES);
-  for (size_t i = 0; i < L.lines.size(); i++)
-    text(d, f_.answer, ANS_X, ANS_Y + (int) i * ANS_PITCH, K, L.lines[i]);
-  if (L.typing) {
-    int cx = ANS_X + L.cursor_w + (L.cursor_w > 0 ? 5 : 0);
-    fill_rect(d, cx, ANS_Y + L.cursor_line * ANS_PITCH - 17, 10, 21, K);
-  }
+  conv_head_(d, m, false);
+  draw_answer(d, answer_type_(m), m, ANS_X, ANS_W, K, paper());
 
   hline(d, 16, 384, 264, K);
   const std::string details = cap_first(T.details);
@@ -334,7 +415,14 @@ void PaperSkin::weather_(Display &d, const Model &m) {
   if (!std::isnan(m.fc_rain_start_h)) {
     int rx = (int) std::lround(X(m.fc_rain_start_h)) - 9;
     dotted_vline(d, rx, 122, pb, K);
-    const std::string rain = upper(T.rain);
+    // "RAIN 17:00": the hour axis below is in steps of three.
+    char b[8];
+    const int rh = (int) m.fc_rain_start_h, rm = (int) std::lround((m.fc_rain_start_h - rh) * 60);
+    snprintf(b, sizeof(b), "%d:%02d", rh % 24, rm % 60);
+    std::string rain = upper(T.rain) + " " + b;
+    const int rw = measure(f_.l9b, rain, 1.2f);
+    if (rx + 5 + rw > 384 && rx - 4 - rw < 40)  // fits neither side of the line
+      rain = upper(T.rain);
     if (rx + 5 + measure(f_.l9b, rain, 1.2f) <= 384)
       text(d, f_.l9b, rx + 5, 130, K, rain, Align::LEFT, paper(), 1.2f);
     else
@@ -373,8 +461,8 @@ void PaperSkin::timer_(Display &d, const Model &m) {
                cy + std::sin(a) * (R + 8), 2, K);
   }
   text(d, f_.l10b, 200, (int) cy - 32, K, fit(f_.l10b, upper(m.timer_name), 140, 2), Align::CENTER, paper(), 2);
-  fixed_digits(d, f_.timer, 200, (int) cy + 17, K, mmss(m.timer_remaining));
-  text(d, f_.l12, 200, (int) cy + 40, K, subst(T.of_total, mmss(m.timer_total)), Align::CENTER);
+  fixed_digits(d, f_.timer, 200, (int) cy + 17, K, mss(m.timer_remaining));
+  text(d, f_.l12, 200, (int) cy + 40, K, subst(T.of_total, mss(m.timer_total)), Align::CENTER);
   text(d, f_.l9b, 16, 128, K, "START", Align::LEFT, paper(), 1.4f);
   text(d, f_.times, 16, 150, K, m.timer_start);
   text(d, f_.l9b, 384, 128, K, upper(T.end), Align::RIGHT, paper(), 1.4f);
@@ -385,35 +473,16 @@ void PaperSkin::timer_(Display &d, const Model &m) {
 }
 
 // ---------------------------------------------------------------------------
-// LISTEN and THINK share the black screen (drawListen).
-void PaperSkin::listen_(Display &d, const Model &m, bool thinking) {
+// LISTEN: the one black screen (drawListen). The seconds share the big
+// word's baseline, in the serif.
+void PaperSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   fill_rect(d, 0, 0, W, H, K);
-  status_(d, m, hhmm(m.hour, m.minute) + " · " + upper(m.room), true);
-  if (thinking) {
-    text(d, f_.big, 16, 88, WH, T.thinking, Align::LEFT, K);
-    text(d, f_.l9b, 16, 126, WH, upper(T.heard), Align::LEFT, K, 1.6f);
-    text(d, f_.answer, 16, 154, WH, fit(f_.answer, subst(T.quoted, m.question), 368), Align::LEFT, K);
-    dotted_hline(d, 16, 384, 176, WH);
-    for (int i = 0; i < 3; i++) {
-      const int y = 206 + i * 24;
-      const bool done = i < m.pipeline_step, active = i == m.pipeline_step;
-      if (done) {
-        fill_rect(d, 16, y - 11, 13, 13, WH);
-        polyline(d, {{19, y - 5.0f}, {22, y - 2.0f}, {27, y - 8.0f}}, 2, K);
-      } else {
-        stroke_rect(d, 16, y - 11, 13, 13, WH);
-        if (active)
-          fill_rect(d, 20, y - 7, 6, 6, WH);
-      }
-      text(d, active ? f_.l13b : f_.l13, 38, y, WH, T.steps[i], Align::LEFT, K);
-    }
-    keycap(d, f_.l12b, Sym::DOWN, T.cancel, 384, 289, Align::RIGHT, WH, K);
-    return;
-  }
+  status_(d, m, hhmm(m.hour, m.minute), true, 1);
   text(d, f_.big, 16, 88, WH, T.listening, Align::LEFT, K);
-  fill_circle(d, 336, 77, 4, WH);
-  text(d, f_.l13b, 384, 82, WH, mmss(m.listen_seconds), Align::RIGHT, K);
+  // The dot stays put while the digits tick (it is outside the live rect).
+  fill_circle(d, 384 - measure(f_.times, "0:00") - 12, 80, 4, WH);
+  text(d, f_.times, 384, 88, WH, mss(m.listen_seconds), Align::RIGHT, K);
   for (size_t i = 0; i < m.mic_history.size(); i++) {
     float l = std::min(1.0f, std::max(0.0f, m.mic_history[i]));
     int h = std::max(2, (int) std::lround(2 + l * 78));

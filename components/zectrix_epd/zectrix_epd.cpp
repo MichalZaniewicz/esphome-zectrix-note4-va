@@ -42,6 +42,12 @@ constexpr int kWidth = PANEL_WIDTH;
 constexpr int kHeight = PANEL_HEIGHT;
 constexpr int kBwStride = kWidth / 8;
 constexpr int kNativeStride = kWidth / 4;
+
+// Ink at or above this grey turns white on a 1-bit refresh. Above the midpoint
+// (8) on purpose: an anti-aliased glyph edge goes black from about a third of
+// coverage instead of a half, so small and grey text stays whole instead of
+// breaking into stray pixels (measured on the panel, 2026-11-29).
+constexpr uint32_t INK_WHITE_MIN = 10;
 // Fast B/W waveform pixel codes. With DDX=1 (PSR 0x8E) the 2bpp code selects
 // LUT table code+1, and the fast waveform's tables are a transition map, the
 // same (old << 1) | new code the OTP partial writes (1 = white):
@@ -878,7 +884,10 @@ struct Ssd2683Driver {
           const size_t pixel = static_cast<size_t>(y) * kWidth + x;
           const uint8_t pair = framebuffer[pixel / 2];
           const uint8_t level = (pixel & 1U) ? pair & 0x0F : pair >> 4;
-          WritePackedBit(shadow, kBwStride, x, y, level >= 8 ? 1 : 0);
+          // The same threshold as the 1-bit conversion: at 8 here and 10
+          // there, a partial over a grey page saw a glyph's level 8-9 edge
+          // pixels as white-to-black and drove them black (specks on digits).
+          WritePackedBit(shadow, kBwStride, x, y, level >= INK_WHITE_MIN ? 1 : 0);
         }
       }
       shadow_valid = true;
@@ -1052,11 +1061,6 @@ bool ZectrixEPD::map_rect_to_native_(const PartialRect &in, PartialRect &out) co
   return true;
 }
 
-// Ink at or above this grey turns white on a 1-bit refresh. Above the midpoint
-// (8) on purpose: an anti-aliased glyph edge goes black from about a third of
-// coverage instead of a half, so small and grey text stays whole instead of
-// breaking into stray pixels (measured on the panel, 2026-11-29).
-constexpr uint32_t INK_WHITE_MIN = 10;
 
 // 1 byte/pixel draw buffer -> panel 1bpp (MSB first, 1 = white).
 // Tone pixels: 8x8 Bayer dither, grey 0..15 scaled to 0..64. Ink pixels: threshold at INK_WHITE_MIN.
@@ -1401,6 +1405,10 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
 
   // Resolve the partial window: union of rects, or the changed area vs. the panel shadow.
   int rx = 0, ry = 0, rw = 0, rh = 0;
+  struct Window {
+    int x, y, w, h;
+  };
+  std::vector<Window> windows;
   const size_t rect_count = rects.size();
   if (mode == RefreshMode::PARTIAL) {
     int x0 = PANEL_WIDTH, y0 = PANEL_HEIGHT, x1 = 0, y1 = 0;  // x1/y1 exclusive
@@ -1430,16 +1438,32 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
         return;
       }
     }
-    // The reference partial window is byte (8 px) aligned in x; expand outward.
-    x0 &= ~7;
-    x1 = std::min(PANEL_WIDTH, (x1 + 7) & ~7);
     rx = x0;
     ry = y0;
     rw = x1 - x0;
     rh = y1 - y0;
-    const int src_stride = PANEL_WIDTH / 8, dst_stride = rw / 8;
-    for (int r = 0; r < rh; r++) {
-      std::memcpy(this->patch_ + r * dst_stride, frame + (ry + r) * src_stride + rx / 8, dst_stride);
+    // ONE WINDOW, OR ONE PER RECT. The panel refreshes a single window per
+    // partial, and everything inside it is driven 1-bit. Rects far apart (the
+    // clock at the top of a grey page and a timer at the bottom) made a window
+    // over most of the page, and the grey band and day track between them came
+    // out as outlines. When the union is much larger than the rects, each rect
+    // gets its own refresh: two short refreshes beat a ruined grey page.
+    long sum = 0;
+    for (const auto &r : rects)
+      sum += (long) r.w * r.h;
+    if (rects.size() > 1 && (long) rw * rh > sum * 3 / 2) {
+      for (const auto &r : rects)
+        windows.push_back({r.x, r.y, r.w, r.h});
+    } else {
+      windows.push_back({rx, ry, rw, rh});
+    }
+    // The reference partial window is byte (8 px) aligned in x; expand outward.
+    for (auto &w : windows) {
+      const int wx1 = std::min(PANEL_WIDTH, (w.x + w.w + 7) & ~7);
+      w.x = std::max(0, w.x) & ~7;
+      w.y = std::max(0, w.y);
+      w.w = wx1 - w.x;
+      w.h = std::min(PANEL_HEIGHT, w.y + w.h) - w.y;
     }
   }
 
@@ -1465,9 +1489,15 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
       case RefreshMode::PARTIAL:
         // Partials stay on the OTP waveform: a fast partial repeated every second
         // (the listening waveform) ate the top of the title next to its window.
-        err = d->RefreshPartial1bpp(rx, ry, rw, rh, this->patch_);
-        if (err == ESP_OK)
+        for (const auto &w : windows) {
+          const int src_stride = PANEL_WIDTH / 8, dst_stride = w.w / 8;
+          for (int r = 0; r < w.h; r++)
+            std::memcpy(this->patch_ + r * dst_stride, frame + (w.y + r) * src_stride + w.x / 8, dst_stride);
+          err = d->RefreshPartial1bpp(w.x, w.y, w.w, w.h, this->patch_);
+          if (err != ESP_OK)
+            break;
           this->partial_count_++;
+        }
         break;
     }
   }
@@ -1489,12 +1519,13 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
         this->panel_[i] = (i & 1) ? (pair & 0x0F) : (pair >> 4);
       }
     } else {
-      const int x0 = mode == RefreshMode::PARTIAL ? rx : 0, y0 = mode == RefreshMode::PARTIAL ? ry : 0;
-      const int x1 = mode == RefreshMode::PARTIAL ? rx + rw : PANEL_WIDTH;
-      const int y1 = mode == RefreshMode::PARTIAL ? ry + rh : PANEL_HEIGHT;
-      for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++)
-          this->panel_[y * PANEL_WIDTH + x] = (frame[y * stride + x / 8] & (0x80 >> (x & 7))) ? 15 : 0;
+      std::vector<Window> areas = windows;
+      if (mode != RefreshMode::PARTIAL)
+        areas = {{0, 0, PANEL_WIDTH, PANEL_HEIGHT}};
+      for (const auto &w : areas)
+        for (int y = w.y; y < w.y + w.h; y++)
+          for (int x = w.x; x < w.x + w.w; x++)
+            this->panel_[y * PANEL_WIDTH + x] = (frame[y * stride + x / 8] & (0x80 >> (x & 7))) ? 15 : 0;
     }
     this->shot_mode_ = mode;
     this->shot_valid_ = true;
@@ -1516,7 +1547,12 @@ void ZectrixEPD::run_job_(RefreshMode mode, std::vector<PartialRect> &rects, con
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "Refresh %s failed after %u ms: %s", mode_name(mode), (unsigned) ms, esp_err_to_name(err));
   } else if (mode == RefreshMode::PARTIAL) {
-    ESP_LOGI(TAG, "Refresh PARTIAL: %u rect(s)%s -> window x=%d y=%d w=%d h=%d, %u ms", (unsigned) rect_count, rect_count == 0 ? " (auto)" : "", rx, ry, rw, rh, (unsigned) ms);
+    if (windows.size() > 1)
+      ESP_LOGI(TAG, "Refresh PARTIAL: %u rect(s) -> %u separate windows, %u ms", (unsigned) rect_count,
+               (unsigned) windows.size(), (unsigned) ms);
+    else
+      ESP_LOGI(TAG, "Refresh PARTIAL: %u rect(s)%s -> window x=%d y=%d w=%d h=%d, %u ms", (unsigned) rect_count,
+               rect_count == 0 ? " (auto)" : "", windows[0].x, windows[0].y, windows[0].w, windows[0].h, (unsigned) ms);
   } else {
     const bool fast_full = mode == RefreshMode::FULL_MONO && fast_base && !guard;
     ESP_LOGI(TAG, "Refresh %s%s%s%s: %u ms", mode_name(mode), fast_full ? " fast" : "",

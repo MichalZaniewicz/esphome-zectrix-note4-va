@@ -53,6 +53,18 @@ font:
     size: 22
     bpp: 4
     glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (PaperSkin::answer_type_); paper_answer
+  # and paper_title are its two smaller sizes.
+  - id: paper_say_xl
+    file: "gfonts://Literata@400"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: paper_say_l
+    file: "gfonts://Literata@400"
+    size: 32
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
   - id: paper_fc_hi
     file: "gfonts://Literata@700"
     size: 58
@@ -149,6 +161,8 @@ esphome:
             f.title = id(paper_title);
             f.question = id(paper_question);
             f.answer = id(paper_answer);
+            f.say_xl = id(paper_say_xl);
+            f.say_l = id(paper_say_l);
             f.fc_hi = id(paper_fc_hi);
             f.fc_lo = id(paper_fc_lo);
             f.timer = id(paper_timer);

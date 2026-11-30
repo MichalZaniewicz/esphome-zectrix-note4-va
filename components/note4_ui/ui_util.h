@@ -51,6 +51,11 @@ bool parse_hhmm(const std::string &s, int &h, int &m);
 // ---- model ----
 float now_hours(const Model &m);              // clamped to the 6..22 day axis
 float timer_frac(const Model &m);             // remaining / total, 0..1
+// A running timer on the page of the day: whole minutes left, rounded up, and
+// "8 min". The page refreshes once a minute for it (core.yaml ui_timer_sync);
+// the seconds belong to the timer screen.
+int timer_minutes_left(const Model &m);
+std::string timer_minutes(const Model &m);
 float fc_temp_at(const Model &m, float h);    // smooth (cosine) between hourly values, h in 6..24
 void fc_range(const Model &m, float &lo, float &hi);  // min/max of the hourly temperatures
 int fc_peak_index(const Model &m);           // index (hour - 6) of the warmest hour
@@ -78,6 +83,36 @@ AnswerLayout layout_answer(Font *f, const Model &m, int max_w, int max_lines);
 // block leaves it when a line wraps). Line i occupies
 // [y0 + i*pitch - up, y0 + i*pitch - up + h). Whole block when scrolled.
 std::vector<Rect> typing_rects(const AnswerLayout &L, int x, int w, int y0, int pitch, int up, int h);
+
+// ---- conversation ----
+// The three steps of a conversation (speech, Home Assistant, answer) as one
+// line, right-aligned at x on baseline y, for the top bar of the listening,
+// thinking and answer screens: a tick for a step done, a dot for the one under
+// way, a ring for one to come. `live` false (an answer) has no step under way,
+// so an error answer keeps rings where it stopped. Marks are centred on cy.
+// Shape tells the states apart, not grey: conversation screens are 1-bit.
+// Returns the strip's left edge.
+int steps_strip(Display &d, Font *f, const Model &m, int x, int y, int cy, bool live, Color c, Color bg,
+                float ls = 0, bool caps = true);
+// The strip's width (text, marks and gaps): its left edge, for live rects.
+int steps_strip_width(Font *f, const Model &m, float ls = 0, bool caps = true);
+
+// The answer's type, sized to its length: a skin lists sizes largest first
+// and the answer takes the first one it fits whole (wrap() lines <= `lines`,
+// no line wider than `w`); the last entry is the fallback. Chosen from the
+// complete answer, so the size never changes while it is being typed.
+struct AnswerType {
+  Font *font;
+  int size;   // nominal px (cursor and live rects scale with it)
+  int base;   // first baseline
+  int pitch;  // line pitch
+  int lines;  // most lines at this size
+};
+AnswerType pick_answer_type(const Model &m, const AnswerType *types, int n, int w);
+// The answer at type t: its lines from x, and the typing cursor block.
+void draw_answer(Display &d, const AnswerType &t, const Model &m, int x, int w, Color c, Color bg);
+// Live rects while it is being typed (empty when complete).
+std::vector<Rect> answer_rects(const AnswerType &t, const Model &m, int x, int w);
 
 // ---- pictograms ----
 // Mockup cloud: three circles and a base, vertical tone gradient top->bottom,
