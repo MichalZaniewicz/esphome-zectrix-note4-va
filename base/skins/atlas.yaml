@@ -42,7 +42,23 @@ font:
     size: 21
     bpp: 4
     glyphsets: [GF_Latin_Core]
+  # The answer, sized to its length (AtlasSkin::answer_type_).
+  - id: atlas_say_xl
+    file: "gfonts://Inter Tight@600"
+    size: 46
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - id: atlas_say_l
+    file: "gfonts://Inter Tight@600"
+    size: 32
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
   # ---- Inter ----
+  - id: atlas_say_m
+    file: "gfonts://Inter@500"
+    size: 24
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
   - id: atlas_text
     file: "gfonts://Inter@500"
     size: 19
@@ -79,6 +95,9 @@ esphome:
             f.big = id(atlas_big);
             f.num = id(atlas_num);
             f.title = id(atlas_title);
+            f.say_xl = id(atlas_say_xl);
+            f.say_l = id(atlas_say_l);
+            f.say_m = id(atlas_say_m);
             f.text = id(atlas_text);
             f.body = id(atlas_body);
             f.small = id(atlas_small);

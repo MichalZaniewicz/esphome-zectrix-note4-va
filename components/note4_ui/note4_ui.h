@@ -108,7 +108,7 @@ struct Model {
   std::string question;
   std::string answer;
   int answer_words_shown = -1;   // -1 = all; >=0 while typing
-  int pipeline_step = 0;         // THINK: 0 stt, 1 asking HA, 2 composing
+  int pipeline_step = 0;         // 0 stt, 1 asking HA, 2 composing, 3 answered
   std::array<float, 92> mic_history{};  // 0..1, newest last
   int listen_seconds = 0;
   std::vector<std::pair<std::string, std::string>> facts;  // answer key facts ("15:00", "rain starts")

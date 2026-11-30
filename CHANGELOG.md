@@ -6,6 +6,45 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Fast refresh, experimental (2026-11-30)
+- "Fast refresh" switch (config, off by default): full black-and-white
+  screen changes use the fast external waveform from Zectrix Lab's driver
+  (ported from macau-bus, MIT), 350-560 ms instead of ~1250 ms.
+- The fast waveform's four tables are a transition map, like the OTP
+  partial: code = (old << 1) | new. The upstream driver writes 00 for white
+  and 10 for black, which never drives black back to white (on the panel a
+  ticking digit piled up into a black block). So a fast refresh needs the
+  old image and runs only from a 1-bit screen.
+- Partials stay on the OTP waveform: fast partials repeated every second
+  (the listening waveform) ate into the content next to their window.
+- The fast session (internal power on, waveform resident) closes after 5 s
+  idle.
+
+### Fix: "without HA" while HA was connected (2026-11-30)
+- The HA link on screen counted every API client: closing `esphome logs` or
+  an OTA upload showed "without HA" until the next reboot. Now only a client
+  subscribed to states (Home Assistant) counts, checked every 2 s.
+- The answer goes back to the page of the day 20 s after the reply ends
+  (was 60 s: long enough to look stuck).
+- The thinking screen shows all three steps with any agent: "composing the
+  answer" lights at the end of the intent too, not only when an LLM streams.
+  (Holding the answer until that step had been seen was tried and dropped:
+  the reply was heard first, and the page of the day flashed in between.)
+- Atlas: the three steps live in the top bar of every conversation screen
+  (listening, thinking, answer): a tick for done, a dot for under way, a
+  ring for to come. With an agent that answers in one piece, "answer" gets
+  its tick as the answer appears, so no step needs time of its own to be
+  seen. Thinking and answer share one head (the question, a rule), so the
+  answer is written into the same page; the thinking page says the current
+  step in words instead of the old three-row list.
+- Atlas: the answer is set as large as it fits: 46 px for a word or two
+  ("Five."), 32 px for a sentence, 24 px for a few, 19 px for a paragraph.
+  Chosen from the whole answer, so the size does not change while typing.
+- One-letter words ("a", "w", "i", "z", and runs like "a w") no longer end a
+  line, in every wrapped text: Polish typography.
+- Atlas: secondary grey text is darker (80, was 110), and the now band's
+  detail ("6 · English") is black: grey on the grey band all but vanished.
+
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey
   pages (the clock and a running timer tick on white), greys carry the

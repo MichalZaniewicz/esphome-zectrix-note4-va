@@ -15,7 +15,9 @@ namespace {
 
 const Color K = ink(0);
 const Color WH = ink(255);
-const Color MUTED = ink(110);  // secondary text: dark grey on 16 greys, black on 1-bit
+// Secondary text: dark grey on 16 greys, black on 1-bit. 110 read as faint on
+// the panel for 10-13 px text (the date line, the now band's detail).
+const Color MUTED = ink(80);
 const Color RULE = ink(150);   // hairlines: grey on 16 greys, still black on 1-bit
 // Fills, light to dark. Light ones turn white + outline on a 1-bit refresh.
 const Color BAND = tone(232);
@@ -25,7 +27,7 @@ const Color AREA = tone(206);
 const Color DONE = tone(160);
 const Color EVENT = tone(70);
 
-const int ANS_X = 16, ANS_Y = 84, ANS_PITCH = 26, ANS_W = 368;
+const int ANS_X = 16, ANS_W = 368;
 
 IconStyle grey_icon() {
   IconStyle st;
@@ -81,11 +83,12 @@ std::vector<Rect> AtlasSkin::live_regions(Screen s, const Model &m) const {
     }
     case Screen::LISTEN:
       return {{12, 92, 376, 120}, {296, 36, 92, 38}};
-    case Screen::THINK:
-      return {{8, 108, 384, 132}};
+    case Screen::THINK:  // the steps in the top bar, the step in words
+      return {{150, 4, 242, 22}, {8, 162, 384, 26}};
     case Screen::ANSWER: {
-      AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
-      return typing_rects(L, 12, 376, ANS_Y, ANS_PITCH, 21, 28);
+      const AnswerType t = answer_type_(m);
+      AnswerLayout L = layout_answer(t.font, m, ANS_W, t.lines);
+      return typing_rects(L, 12, 376, t.base, t.pitch, t.size + t.size / 8 + 1, t.size * 3 / 2);
     }
     case Screen::TIMER:
       return {{60, 92, 280, 80}, {34, 180, 332, 26}};
@@ -187,7 +190,9 @@ void AtlasSkin::now_band_(Display &d, const Model &m, int y) {
   if (measure(f_.small, sub) > room && !m.now_body.empty())
     sub = m.now_body;
   if (room > 40)
-    text(d, f_.small, 374, y + 44, alarm ? WH : MUTED, fit_phrase(f_.small, sub, room), Align::RIGHT, bg);
+    // Black, not muted: small grey text on the grey band all but vanished
+    // ("6 · English" - the grade is the point of the line).
+    text(d, f_.small, 374, y + 44, alarm ? WH : K, fit_phrase(f_.small, sub, room), Align::RIGHT, bg);
 }
 
 // Today 6:00-22:00 as a track: the elapsed part darker, events as dark
@@ -291,6 +296,7 @@ void AtlasSkin::weather_(Display &d, const Model &m) {
 // LISTENING. Black and white: the word, the seconds, the voice as bars.
 void AtlasSkin::listen_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
+  steps_strip_(d, m, true);
   text(d, f_.big, 16, 64, K, T.listening);
   char b[8];
   snprintf(b, sizeof(b), "%d:%02d", m.listen_seconds / 60, m.listen_seconds % 60);
@@ -310,43 +316,95 @@ void AtlasSkin::listen_(Display &d, const Model &m) {
 }
 
 // THINKING. What was heard, then the three steps; the running one is a black bar.
+// The three steps of a conversation as one quiet line in the top bar, right-
+// aligned, on every conversation screen (listening, thinking, answer), so
+// they are followed in one place that never changes: a tick for a step done,
+// a dot for the one under way, a ring for one to come. The answer (`live`
+// false) has no step under way; an error answer keeps rings where it stopped.
+// Shape, not grey, tells them apart: these screens are 1-bit.
+void AtlasSkin::steps_strip_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  int x = 384;
+  for (int i = 2; i >= 0; i--) {
+    // A tracked 10 px space is too narrow to part words: "HOMEASSISTANT".
+    std::string s;
+    for (char c : upper(T.steps_short[i]))
+      s += c == ' ' ? std::string("  ") : std::string(1, c);
+    text(d, f_.label, x, 20, K, s, Align::RIGHT, paper(), 1.2f);
+    x -= measure(f_.label, s, 1.2f) + 5;
+    if (i < m.pipeline_step) {
+      thick_line(d, x - 9, 16, x - 6, 19, 1.6f, K);
+      thick_line(d, x - 6, 19, x - 1, 12, 1.6f, K);
+    } else if (live && i == m.pipeline_step) {
+      fill_circle(d, x - 5, 16, 3.5f, K);
+    } else {
+      ring(d, x - 5, 16, 3.5f, 1.2f, K);
+    }
+    x -= 9 + 12;
+  }
+}
+
+// The head THINK and ANSWER share, so the answer reads as written into the
+// same page: the question on top, a rule under it, the steps beside the label.
+void AtlasSkin::conv_head_(Display &d, const Model &m, bool live) {
+  const Strings &T = *m.tr;
+  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
+  text(d, f_.body, 16, 42, K,
+       fit_phrase(f_.body, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368));
+  hline(d, 16, 384, 54, K, 2);
+  steps_strip_(d, m, live);
+}
+
+// THINK. The steps are in the top bar; the page itself just says what is
+// happening, in words, where the answer will be written.
 void AtlasSkin::think_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  text(d, f_.label, 16, 22, MUTED, upper(T.heard), Align::LEFT, paper(), 1.2f);
-  auto q = wrap_phrase(f_.title, subst(T.quoted, m.question.empty() ? std::string("…") : m.question), 368, 2);
-  for (size_t i = 0; i < q.size(); i++)
-    text(d, f_.title, 16, 52 + (int) i * 26, K, q[i]);
-  for (int i = 0; i < 3; i++) {
-    const int y = 132 + i * 38;
-    const bool done = i < m.pipeline_step, active = i == m.pipeline_step;
-    if (active) {
-      fill_round(d, 12, y - 22, 376, 34, 10, K);
-      fill_circle(d, 34, y - 5, 7, WH);
-      text(d, f_.body, 52, y, WH, T.steps[i], Align::LEFT, K);
-    } else if (done) {
-      fill_circle(d, 34, y - 5, 7, K);
-      thick_line(d, 30, y - 5, 33, y - 2, 2, WH);
-      thick_line(d, 33, y - 2, 38, y - 9, 2, WH);
-      text(d, f_.body, 52, y, K, T.steps[i]);
-    } else {
-      ring(d, 34, y - 5, 6.5f, 1.5f, RULE);
-      text(d, f_.body, 52, y, MUTED, T.steps[i]);
-    }
-  }
+  conv_head_(d, m, true);
+  text(d, f_.big, 16, 150, K, T.thinking);
+  const int step = std::max(0, std::min(2, m.pipeline_step));
+  text(d, f_.body, 16, 180, MUTED, std::string(T.steps[step]) + "…");
   keycap(d, f_.small, Sym::DOWN, T.cancel, 384, 288, Align::RIGHT);
 }
 
-// ANSWER. The question small on top, the answer large, key facts below.
+// The answer's type follows its length: the largest size the whole answer
+// fits at, so "Five." fills the page and a paragraph still fits. Chosen from
+// the complete answer, never the part typed so far, so the size does not
+// jump while it is being typed. Baselines keep the cap height ~16 px under
+// the rule at every size.
+AtlasSkin::AnswerType AtlasSkin::answer_type_(const Model &m) const {
+  const bool facts = !m.facts.empty();
+  const AnswerType tiers[] = {
+      {f_.say_xl, 46, 105, 52, facts ? 3 : 4},
+      {f_.say_l, 32, 95, 38, facts ? 4 : 5},
+      {f_.say_m, 24, 90, 30, facts ? 5 : 6},
+  };
+  for (const auto &t : tiers) {
+    if (t.font == nullptr)
+      continue;
+    const auto lines = wrap(t.font, m.answer, ANS_W);
+    bool fits = (int) lines.size() <= t.lines;
+    for (const auto &l : lines)
+      fits = fits && measure(t.font, l) <= ANS_W;  // one word wider than the page
+    if (fits)
+      return t;
+  }
+  return {f_.text, 19, 84, 26, answer_lines_(m)};
+}
+
+// ANSWER. The question small on top, the answer as large as it fits, key
+// facts below.
 void AtlasSkin::answer_(Display &d, const Model &m) {
-  const Strings &T = *m.tr;
-  text(d, f_.label, 16, 20, MUTED, upper(T.question), Align::LEFT, paper(), 1.2f);
-  text(d, f_.body, 16, 42, K, fit_phrase(f_.body, subst(T.quoted, m.question), 368));
-  hline(d, 16, 384, 54, K, 2);
-  AnswerLayout L = layout_answer(f_.text, m, ANS_W, answer_lines_(m));
+  conv_head_(d, m, false);
+  const AnswerType t = answer_type_(m);
+  AnswerLayout L = layout_answer(t.font, m, ANS_W, t.lines);
   for (size_t i = 0; i < L.lines.size(); i++)
-    text(d, f_.text, ANS_X, ANS_Y + (int) i * ANS_PITCH, K, L.lines[i]);
-  if (L.typing)
-    fill_rect(d, ANS_X + L.cursor_w + (L.cursor_w > 0 ? 4 : 0), ANS_Y + L.cursor_line * ANS_PITCH - 15, 8, 19, K);
+    text(d, t.font, ANS_X, t.base + (int) i * t.pitch, K, L.lines[i]);
+  if (L.typing) {
+    // The cursor: a block the height of a capital, a third of the size wide.
+    const int cap = t.size * 3 / 4;
+    fill_rect(d, ANS_X + L.cursor_w + (L.cursor_w > 0 ? t.size / 5 : 0), t.base + L.cursor_line * t.pitch - cap,
+              std::max(8, t.size * 2 / 5), cap + t.size / 5, K);
+  }
   if (m.facts.empty())
     return;
   hline(d, 16, 384, 240, RULE);

@@ -24,6 +24,8 @@ namespace esphome::zectrix_epd {
 
 static constexpr int PANEL_WIDTH = 400;
 static constexpr int PANEL_HEIGHT = 300;
+/// Fast refresh: close the fast session (internal power off) after this long idle.
+static constexpr uint32_t FAST_SESSION_IDLE_MS = 5000;
 
 enum class RefreshMode : uint8_t { FULL_MONO = 0, FULL_GRAY = 1, PARTIAL = 2 };
 
@@ -59,6 +61,11 @@ class ZectrixEPD : public display::DisplayBuffer {
   /// only black and white). The grey frame, thresholded, becomes the partial base.
   void set_partial_after_gray(bool on) { this->partial_after_gray_ = on; }
   bool partial_after_gray() const { return this->partial_after_gray_; }
+  /// EXPERIMENT: full black-and-white refreshes on a 1-bit base use the fast
+  /// external waveform (~0.4 s) instead of the OTP one (~1.25 s). Partials,
+  /// the ghosting guard and grey frames keep their usual waveforms.
+  void set_fast_mono(bool on) { this->fast_mono_ = on; }
+  bool fast_mono() const { return this->fast_mono_; }
   /// Serve GET http://<device>:<port>/screenshot (PGM, what the panel shows). 0 = off.
   void set_screenshot_port(uint16_t port) { this->screenshot_port_ = port; }
 
@@ -129,6 +136,7 @@ class ZectrixEPD : public display::DisplayBuffer {
   uint8_t *patch_{nullptr};
   bool gray_base_{false};
   std::atomic<bool> partial_after_gray_{false};
+  std::atomic<bool> fast_mono_{false};
   uint32_t partial_count_{0};
 
   std::atomic<uint32_t> last_full_mono_ms_{0};
