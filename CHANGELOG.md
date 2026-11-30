@@ -24,6 +24,8 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 - The HA link on screen counted every API client: closing `esphome logs` or
   an OTA upload showed "without HA" until the next reboot. Now only a client
   subscribed to states (Home Assistant) counts, checked every 2 s.
+- The answer goes back to the page of the day 20 s after the reply ends
+  (was 60 s: long enough to look stuck).
 
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey

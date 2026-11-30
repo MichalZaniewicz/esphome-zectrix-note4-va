@@ -276,10 +276,9 @@ substitutions:
   # ---------------------------------------------------------------------------
   # Screen timing
   # ---------------------------------------------------------------------------
-  # How long the question and answer stay up after the reply. Long on purpose:
-  # e-paper costs nothing to keep showing something, and the reason to have a
-  # screen at all is to read the answer again.
-  ui_return_idle: 60s
+  # How long the question and answer stay up after the reply: enough to read
+  # it again, not so long that the page of the day seems stuck (60 s was).
+  ui_return_idle: 20s
   # The tomorrow-forecast screen goes back to the page of the day by itself,
   # because the clock lives there and an e-paper left on the forecast looks
   # exactly as alive as one that is.
