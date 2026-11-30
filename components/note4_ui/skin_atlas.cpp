@@ -183,6 +183,9 @@ void AtlasSkin::now_band_(Display &d, const Model &m, int y) {
   if (!m.now_detail.empty())
     sub += (sub.empty() ? "" : " · ") + m.now_detail;
   const int room = 374 - 26 - measure(tf, title) - 16;
+  // The detail (a time) gives way before the body is cut.
+  if (measure(f_.small, sub) > room && !m.now_body.empty())
+    sub = m.now_body;
   if (room > 40)
     text(d, f_.small, 374, y + 44, alarm ? WH : MUTED, fit_phrase(f_.small, sub, room), Align::RIGHT, bg);
 }
