@@ -1075,7 +1075,12 @@ voice_assistant:
   # partial: it is one line of the THINK screen.
   on_intent_progress:
     - script.execute: ui_compose_step
+  # Measured with an agent that answers in one piece (2026-11-30): intent end,
+  # TTS start and the reply URL arrive within 5 ms of each other. Lighting the
+  # step then only costs a ~780 ms partial that holds up the answer, so wait a
+  # moment: the step lights only if the reply is actually still being made.
   on_intent_end:
+    - delay: 300ms
     - script.execute: ui_compose_step
   on_tts_start:
     - lambda: |-
