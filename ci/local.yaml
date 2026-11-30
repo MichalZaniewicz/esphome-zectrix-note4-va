@@ -29,6 +29,7 @@ external_components:
 
 packages:
   core: !include ../base/core.yaml
+  skin_atlas: !include ../base/skins/atlas.yaml
   skin_paper: !include ../base/skins/paper.yaml
   skin_swiss: !include ../base/skins/swiss.yaml
   skin_instrument: !include ../base/skins/instrument.yaml

@@ -2483,6 +2483,7 @@ select:
     optimistic: true
     restore_value: true
     options:
+      - atlas
       - paper
       - swiss
       - instrument

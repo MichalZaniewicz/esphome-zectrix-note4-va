@@ -20,7 +20,7 @@ substitutions:
 
   # The look the device boots with; switch it live with the "Skin" select in
   # Home Assistant. One of:
-  #   paper, swiss, instrument, tiles, poster, dial, pixel, quiet
+  #   atlas, paper, swiss, instrument, tiles, poster, dial, pixel, quiet
   # It must be one of the skins listed under `files:` below.
   skin: swiss
 
@@ -72,6 +72,7 @@ packages:
       # Assistant. Each one costs flash (fonts and artwork) and build time, so
       # delete the lines of skins you will never use - just keep the one named
       # in `skin:` above.
+      - base/skins/atlas.yaml
       - base/skins/paper.yaml
       - base/skins/swiss.yaml
       - base/skins/instrument.yaml

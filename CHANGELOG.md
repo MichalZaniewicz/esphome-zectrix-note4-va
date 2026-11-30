@@ -6,6 +6,14 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Flagship skin "atlas" (2026-11-30)
+- Designed on the panel: the page of the day and the forecast are 16-grey
+  pages (the clock and a running timer tick on white), greys carry the
+  hierarchy (the "now" band, the day track with elapsed time and events, the
+  forecast area), conversation and timer screens are pure black and white.
+- The "Now" card blueprint describes an event in words ("6 · German" from an
+  event's value and subject) instead of its raw type.
+
 ### New pages (2026-11-30)
 - **Today's plan** (AGENDA): all-day items as chips, timed events as rows
   (finished ones grey, the running one marked, a "now" line), in 16 greys.
