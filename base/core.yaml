@@ -456,12 +456,10 @@ logger:
   hardware_uart: USB_SERIAL_JTAG
 
 api:
-  on_client_connected:
-    - lambda: id(ui).model().ha = true;
-    - script.execute: ui_status_changed
-  on_client_disconnected:
-    - lambda: id(ui).model().ha = false;
-    - script.execute: ui_status_changed
+  # Whether Home Assistant is connected ("without HA" on screen) is checked by
+  # the ha_link interval below, not by on_client_connected/disconnected: those
+  # fire for EVERY API client. Closing `esphome logs` or an OTA upload used to
+  # put "without HA" on screen while HA itself was connected the whole time.
 
   # ---------------------------------------------------------------------------
   # DATA FROM HOME ASSISTANT. The device does not go looking for its calendar,
@@ -1971,6 +1969,20 @@ script:
 # something else entirely; getting that test wrong would restart the stream
 # every 40 seconds forever. Left deliberately uncovered rather than guessed.
 interval:
+  # HOME ASSISTANT LINK. Only a client subscribed to states counts: that is
+  # Home Assistant. A log viewer or an OTA upload is an API client too, and
+  # does not. Redraws only when the answer changes.
+  - interval: 2s
+    then:
+      - lambda: |-
+          const bool ha = api::global_api_server != nullptr &&
+                          api::global_api_server->is_connected(true);
+          auto &m = id(ui).model();
+          if (m.ha != ha) {
+            m.ha = ha;
+            id(ui_status_changed).execute();
+          }
+
   # STOP WORD on and off. A quarter of a second is well inside the time it takes
   # to say "stop" after an alarm starts.
   - interval: 250ms

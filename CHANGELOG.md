@@ -20,6 +20,11 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 - The fast session (internal power on, waveform resident) closes after 5 s
   idle.
 
+### Fix: "without HA" while HA was connected (2026-11-30)
+- The HA link on screen counted every API client: closing `esphome logs` or
+  an OTA upload showed "without HA" until the next reboot. Now only a client
+  subscribed to states (Home Assistant) counts, checked every 2 s.
+
 ### Flagship skin "atlas" (2026-11-30)
 - Designed on the panel: the page of the day and the forecast are 16-grey
   pages (the clock and a running timer tick on white), greys carry the
