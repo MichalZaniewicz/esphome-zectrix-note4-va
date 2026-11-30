@@ -17,7 +17,7 @@ an on-device wake word, the full Assist pipeline, and a page of the day that sta
 [![Languages: 6](https://img.shields.io/badge/screen%20languages-6-555555?style=flat-square)](#six-languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)](LICENSE)
 
-[**Video**](#concept-video) · [**How it works**](#how-it-works) · [**Skins**](#eight-skins) · [**Languages**](#six-languages) · [**Blueprints**](#home-assistant-blueprints) · [**Quick start**](#quick-start) · [**Roadmap**](#roadmap)
+[**Setup wizard**](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/wizard/) · [**Video**](#concept-video) · [**How it works**](#how-it-works) · [**Skins**](#eight-skins) · [**Languages**](#six-languages) · [**Blueprints**](#home-assistant-blueprints) · [**Quick start**](#quick-start) · [**Roadmap**](#roadmap)
 
 </div>
 
@@ -189,12 +189,20 @@ changes nothing, so the e-paper only refreshes when the content does.
 | ["Now" card](blueprints/automation/note4_now_card.yaml) | The one thing that matters: an alarm (smoke, gas, CO, leak), then a window open too long, a weather warning, a vacuum in error, a plant with a problem or a recent event, else a one-sentence day brief written by AI Task every morning. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_now_card.yaml) |
 | [Tomorrow's forecast](blueprints/automation/note4_forecast.yaml) | Hourly temperature and rain for 6:00-24:00 tomorrow, high/low, when rain starts, wind, humidity, sunrise and sunset, from any weather entity with hourly and daily forecasts. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml) |
 | [Today's events](blueprints/automation/note4_calendar.yaml) | The day timeline and the "next" line from one or more calendars. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
+| [House page](blueprints/automation/note4_home.yaml) | Up to eight cells for the house page: room temperatures, a window, the vacuum, power use. A cell turns inverted when something needs attention. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml) |
 
 Every blueprint asks for the **device name**: the ESPHome `name` with dashes
 turned into underscores (`note4-va` becomes `note4_va`), which is how Home
 Assistant names the device's actions.
 
 ## Quick start
+
+The easiest way: the **[setup wizard](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/wizard/)**. Pick the skin, the
+language and your entities with a live preview of the screen, and it writes
+your ESPHome config and the four Home Assistant automations, ready to paste.
+It runs in your browser; nothing you type leaves it.
+
+By hand:
 
 > [!IMPORTANT]
 > Not yet: this is the planned install for when the firmware has been confirmed
