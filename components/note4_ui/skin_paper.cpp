@@ -344,11 +344,14 @@ void PaperSkin::weather_(Display &d, const Model &m) {
   IconStyle st;
   st.cloud_top = 236;
   st.cloud_bottom = 120;
+  // Sized to sit under the status bar and clear of the "Tomorrow" label: at
+  // 46 the sun ran into both.
+  const float s = 34, cx = 50, cy = 70;
   if (fc_has_rain(m)) {
-    weather_icon(d, "rainy", 56, 62, 46, st);
+    weather_icon(d, "rainy", cx, cy, s, st);
   } else {
-    sun(d, 56 + 0.944f * 46, 62 - 0.667f * 46, 0.36f * 46, 245, 150, true);
-    cloud(d, 56, 62, 46, 236, 120, true);
+    sun(d, cx + 0.944f * s, cy - 0.667f * s, 0.36f * s, 245, 150, true);
+    cloud(d, cx, cy, s, 236, 120, true);
   }
   text(d, f_.l9b, 112, 40, K, fit(f_.l9b, upper(T.tomorrow) + " · " + upper(m.fc_day) + ", " + upper(m.fc_date), 272, 1.5f),
        Align::LEFT, paper(), 1.5f);
