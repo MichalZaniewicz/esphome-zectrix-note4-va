@@ -150,10 +150,15 @@ void AtlasSkin::idle_(Display &d, const Model &m) {
          Align::LEFT, paper(), 1.2f);
     text(d, f_.num, 240, y0 + 40, K, timer_minutes(m), Align::LEFT, paper(), -0.5f);
   } else {
+    // "TOMORROW · RAIN FROM 17:00" when it fits, else "TOMORROW" alone: the
+    // summary cut to "RAIN FRO..." said less than nothing.
     std::string tl = upper(T.tomorrow);
-    if (!m.fc_summary.empty())
-      tl += " · " + upper(fit_phrase(f_.label, m.fc_summary, 100));
-    text(d, f_.label, 240, y0 + 8, MUTED, fit(f_.label, tl, 144, 1.2f), Align::LEFT, paper(), 1.2f);
+    if (!m.fc_summary.empty()) {
+      const std::string with = tl + " · " + upper(fit_phrase(f_.label, m.fc_summary, 100));
+      if (measure(f_.label, with, 1.2f) <= 144)
+        tl = with;
+    }
+    text(d, f_.label, 240, y0 + 8, MUTED, tl, Align::LEFT, paper(), 1.2f);
     if (!std::isnan(m.fc_hi))
       text(d, f_.num, 240, y0 + 40, K, deg(m.fc_hi) + " / " + deg(m.fc_lo), Align::LEFT, paper(), -0.5f);
   }

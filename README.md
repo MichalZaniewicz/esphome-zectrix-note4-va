@@ -10,23 +10,23 @@ A Home Assistant voice satellite for the Zectrix Note 4 e-paper device:<br>
 an on-device wake word, the full Assist pipeline, and a page of the day that stays on the screen without power.
 
 [![Build](https://img.shields.io/github/actions/workflow/status/MichalZaniewicz/esphome-zectrix-note4-va/build.yml?branch=main&style=flat-square&label=build&logo=github)](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/actions)
-[![Status: concept](https://img.shields.io/badge/status-concept-e8501b?style=flat-square)](#roadmap)
+[![Status: work in progress](https://img.shields.io/badge/status-work%20in%20progress-e8501b?style=flat-square)](#roadmap)
 [![ESPHome 2026.7+](https://img.shields.io/badge/ESPHome-2026.7%2B-000000?style=flat-square&logo=esphome&logoColor=white)](https://esphome.io)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Assist-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/voice_control/)
-[![Skins: 8](https://img.shields.io/badge/skins-8-555555?style=flat-square)](#eight-skins)
+[![Skins: 9](https://img.shields.io/badge/skins-9-555555?style=flat-square)](#nine-skins)
 [![Languages: 6](https://img.shields.io/badge/screen%20languages-6-555555?style=flat-square)](#six-languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)](LICENSE)
 
-[**Video**](#concept-video) · [**How it works**](#how-it-works) · [**Skins**](#eight-skins) · [**Languages**](#six-languages) · [**Blueprints**](#home-assistant-blueprints) · [**Quick start**](#quick-start) · [**Roadmap**](#roadmap)
+[**Video**](#video) · [**How it works**](#how-it-works) · [**Screens**](#see-it-in-motion) · [**Skins**](#nine-skins) · [**Blueprints**](#home-assistant-blueprints) · [**Quick start**](#quick-start) · [**Docs**](docs/README.md) · [**Roadmap**](#roadmap)
 
 </div>
 
-> [!WARNING]
-> **Concept phase.** The device has not arrived yet: nothing here has run on a
-> Note 4. The firmware compiles in CI (ESPHome 2026.10.2, all eight skins, all
-> six languages), and that is all that is proven. Every screen on this page is a
-> simulation rendered from the same designs the firmware draws. Follow along,
-> but do not flash it expecting a working assistant.
+> [!NOTE]
+> **Work in progress, running on the device.** The firmware has run on a Note 4
+> since 29 November 2026. Everything on this page works and was tested there:
+> the wake word and Assist conversations, every screen, all nine skins, the four
+> blueprints, timers and the battery saver. Every screen shown here is a real
+> frame captured from the panel. Expect changes before a first release.
 
 > [!TIP]
 > ⭐ **Like where this is going?** A star is real motivation to keep it going.
@@ -43,29 +43,31 @@ which silently removes any <img> placed inside it. -->
 
 </div>
 
-## Concept video
+## Video
 
 <div align="center">
 
-https://github.com/user-attachments/assets/197f7826-4c8a-49d2-a5c1-917ab8655d58
+<!-- VIDEO: the narrated video (note4-video.mp4) goes here; drag it into this spot in GitHub's editor. -->
 
-<sub>The full video runs 94 seconds, with voice-over and subtitles. A concept: the screens are simulated from the firmware's designs.</sub>
+<img src="docs/media/trailer.webp" alt="The device in action: a conversation, the page of the day, the forecast, the Now card, the skins" width="100%">
+
+<sub>Every screen is a real frame from the panel, placed on the manufacturer's photo of the device.</sub>
 
 </div>
 
 ## How it works
 
 <div align="center">
-<img src="docs/media/how-it-works@2x.png" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; blueprints feed the forecast, events and the Now card" width="100%">
+<img src="docs/media/how-it-works@2x.png" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; four blueprints feed the forecast, events, the Now card and the house" width="100%">
 </div>
 
 The wake word runs on the device. Your question goes to the Home Assistant Assist
 pipeline you already use (speech-to-text, a conversation agent or an LLM,
-text-to-speech). While the reply is spoken, the e-paper types it out word by word
-with fast partial refreshes, then settles with one full refresh, and the answer
-stays on the screen until you need it again. The rest of the time the device
-shows a **page of the day** that Home Assistant keeps current through three
-blueprints.
+text-to-speech). While the reply is spoken, the e-paper types it out a few words
+per partial refresh, and the answer stays on the screen until you look away. The
+rest of the time the device shows a **page of the day** that Home Assistant keeps
+current through four blueprints, with today's plan, tomorrow's forecast and the
+house one button away.
 
 ## See it in motion
 
@@ -78,34 +80,44 @@ blueprints.
 
 <table>
 <tr>
-<td width="25%" align="center"><img src="docs/media/screens-answer.png" alt="Answer screen" width="100%"><br><sub><b>Answer</b>, stays on paper</sub></td>
-<td width="25%" align="center"><img src="docs/media/screens-forecast.png" alt="Tomorrow's forecast screen" width="100%"><br><sub><b>Tomorrow</b>, hour by hour</sub></td>
-<td width="25%" align="center"><img src="docs/media/screens-timer.png" alt="Timer screen" width="100%"><br><sub><b>Timer</b>, set by voice</sub></td>
-<td width="25%" align="center"><img src="docs/media/screens-listening.png" alt="Listening screen" width="100%"><br><sub><b>Listening</b>, a live waveform</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-listen.png" alt="Listening screen" width="100%"><br><sub><b>Listening</b>, a live waveform</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-think.png" alt="Thinking screen" width="100%"><br><sub><b>Thinking</b>, each Assist step</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-answer.png" alt="Answer screen" width="100%"><br><sub><b>Answer</b>, with its key facts</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-timer.png" alt="Timer screen" width="100%"><br><sub><b>Timer</b>, set by voice</sub></td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="docs/media/screen-forecast.png" alt="Tomorrow's forecast" width="100%"><br><sub><b>Tomorrow</b>, hour by hour</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-agenda.png" alt="Today's plan" width="100%"><br><sub><b>Today's plan</b>, as a day view</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-home.png" alt="The house page" width="100%"><br><sub><b>The house</b>, up to eight cells</sub></td>
+<td width="25%" align="center"><img src="docs/media/screen-night.png" alt="Night clock" width="100%"><br><sub><b>Night clock</b>, 23:00 to 6:00</sub></td>
 </tr>
 </table>
 
-## Eight skins
+## Nine skins
 
-One firmware, eight looks. Pick one with `skin:` in your config, or switch live
-with the **Skin** select in Home Assistant.
+One firmware, nine looks. Pick one with `skin:` in your config, or switch live
+with the **Skin** select in Home Assistant. The plan, house and night pages are
+shared by all of them.
 
 <div align="center">
-<img src="docs/media/skins.webp" alt="The page of the day cycling through all eight skins" width="80%">
+<img src="docs/media/skins.webp" alt="The page of the day cycling through all nine skins" width="80%">
 </div>
 
 <table>
 <tr>
-<td width="25%" align="center"><img src="docs/media/skin-paper.png" alt="paper skin" width="100%"><br><b><code>paper</code></b><br><sub>Serif, editorial, a notebook on the fridge.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-swiss.png" alt="swiss skin" width="100%"><br><b><code>swiss</code></b><br><sub>Strict grid, huge numerals, one black block.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-instrument.png" alt="instrument skin" width="100%"><br><b><code>instrument</code></b><br><sub>Monospace, numbered fields, a lab instrument.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-tiles.png" alt="tiles skin" width="100%"><br><b><code>tiles</code></b><br><sub>Rounded tiles in greys, friendly widgets.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-atlas.png" alt="atlas skin" width="100%"><br><b><code>atlas</code></b><br><sub>The flagship, designed on the panel: grey bands, a day track.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-paper.png" alt="paper skin" width="100%"><br><b><code>paper</code></b><br><sub>Serif, editorial, a notebook on the fridge.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-swiss.png" alt="swiss skin" width="100%"><br><b><code>swiss</code></b><br><sub>Strict grid, huge numerals, one black block.</sub></td>
 </tr>
 <tr>
-<td width="25%" align="center"><img src="docs/media/skin-poster.png" alt="poster skin" width="100%"><br><b><code>poster</code></b><br><sub>Bold geometry, the clock in a black circle.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-dial.png" alt="dial skin" width="100%"><br><b><code>dial</code></b><br><sub>An analogue watch face with sub-dials.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-pixel.png" alt="pixel skin" width="100%"><br><b><code>pixel</code></b><br><sub>Pixel fonts and windows, a retro handheld.</sub></td>
-<td width="25%" align="center"><img src="docs/media/skin-quiet.png" alt="quiet skin" width="100%"><br><b><code>quiet</code></b><br><sub>Almost empty: one big thing, the rest a whisper.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-instrument.png" alt="instrument skin" width="100%"><br><b><code>instrument</code></b><br><sub>Monospace, numbered fields, a lab instrument.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-tiles.png" alt="tiles skin" width="100%"><br><b><code>tiles</code></b><br><sub>Rounded tiles in greys, friendly widgets.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-poster.png" alt="poster skin" width="100%"><br><b><code>poster</code></b><br><sub>Bold geometry, the clock in a black circle.</sub></td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="docs/media/skin-dial.png" alt="dial skin" width="100%"><br><b><code>dial</code></b><br><sub>An analogue watch face with sub-dials.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-pixel.png" alt="pixel skin" width="100%"><br><b><code>pixel</code></b><br><sub>Pixel fonts and windows, a retro handheld.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-quiet.png" alt="quiet skin" width="100%"><br><b><code>quiet</code></b><br><sub>Almost empty: one big thing, the rest a whisper.</sub></td>
 </tr>
 </table>
 
@@ -162,33 +174,39 @@ not fit in flash.
 - **Full duplex.** Through
   [esp_audio_stack](https://github.com/MichalZaniewicz/esphome-audio-stack) and
   esp_aec, with the ES8311's own DAC feedback as the echo reference, so the wake
-  word is designed to work while the device is talking (barge-in).
+  word works while the device is talking.
 - **An e-paper interface.** Listening (live waveform), thinking (the heard
-  question and each step), answering (typed word by word), the page of the day,
-  tomorrow's forecast and a running timer. Partial refreshes
-  wherever the layout allows, so the clock and the typing do not flash the panel.
-- **The page of the day.** Clock, weather, today's timeline, what's next, a
-  running timer and the "Now" card, kept current by Home Assistant.
+  question and each step), answering (typed while it is spoken, with its key
+  facts), then back to the page of the day. The clock ticks and the answer types
+  with partial refreshes, so the panel only flashes when the page changes.
+- **Five pages, one button apart.** The page of the day (clock, weather, today's
+  timeline, what's next, the "Now" card), today's plan as a day view, tomorrow's
+  forecast hour by hour, the house, and a running timer. Between 23:00 and 6:00
+  a quiet night clock.
 - **Voice timers** with an alarm that always rings on the device.
 - **Replies on another speaker** if the room has one (`TTS output` select).
 - **Buttons.** OK talks (or stops whatever is going on), a 2 s hold silences the
-  alarm; UP/DOWN step through the page of the day, forecast and timer; DOWN is
-  the power key (hold 3 s to switch off on battery).
-- **Battery.** Voltage, percentage, charging state, and an RTC that keeps the
-  clock right before Wi-Fi is up.
+  alarm; UP/DOWN step through the pages; DOWN is the power key (hold 3 s to
+  switch off on battery).
+- **Battery.** A **Battery saver** switch turns the wake word off on battery (OK
+  still talks) and lets the chip sleep between Wi-Fi beacons: about 0.7 % an hour
+  instead of 4 %. **Quiet at night** does the same during the night hours.
+  Details in [Battery and power](docs/power.md).
 
 ## Home Assistant blueprints
 
 The device only draws; these blueprints feed it. Import them, then create one
 automation from each you want. They write their texts in any of the six screen
 languages and can run as often as they like: the device ignores a resend that
-changes nothing, so the e-paper only refreshes when the content does.
+changes nothing, so the e-paper only refreshes when the content does. More in
+[docs/blueprints.md](docs/blueprints.md).
 
 | Blueprint | What it sends | |
 |---|---|---|
 | ["Now" card](blueprints/automation/note4_now_card.yaml) | The one thing that matters: an alarm (smoke, gas, CO, leak), then a window open too long, a weather warning, a vacuum in error, a plant with a problem or a recent event, else a one-sentence day brief written by AI Task every morning. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_now_card.yaml) |
 | [Tomorrow's forecast](blueprints/automation/note4_forecast.yaml) | Hourly temperature and rain for 6:00-24:00 tomorrow, high/low, when rain starts, wind, humidity, sunrise and sunset, from any weather entity with hourly and daily forecasts. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml) |
-| [Today's events](blueprints/automation/note4_calendar.yaml) | The day timeline and the "next" line from one or more calendars. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
+| [Today's events](blueprints/automation/note4_calendar.yaml) | The day timeline, all-day items and the "next" line from one or more calendars. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
+| [The house](blueprints/automation/note4_home.yaml) | Up to eight entities for the house page (temperatures, humidity, windows, doors, locks, the vacuum, power), each with its pictogram, and alerts when something needs attention. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml) |
 
 Every blueprint asks for the **device name**: the ESPHome `name` with dashes
 turned into underscores (`note4-va` becomes `note4_va`), which is how Home
@@ -196,11 +214,10 @@ Assistant names the device's actions.
 
 ## Quick start
 
-> [!IMPORTANT]
-> Not yet: this is the planned install for when the firmware has been confirmed
-> on a device. Requires **ESPHome 2026.7.0+**.
+Requires **ESPHome 2026.7.0+**. The full walk-through, including a backup of the
+factory firmware first, is in [docs/installation.md](docs/installation.md).
 
-1. Copy `secrets.example.yaml` to `secrets.yaml` and fill in your Wi-Fi.
+1. Copy `secrets.example.yaml` to `secrets.yaml` and fill in your Wi-Fi (2.4 GHz).
 2. Copy **`note4-va.yaml`** next to it and edit the `substitutions:` at the top
    (name, skin, room, language, weather entity, timezone). Delete the skin lines
    you will never use: each one costs flash and build time.
@@ -210,22 +227,35 @@ Assistant names the device's actions.
    ```
 4. In Home Assistant the new ESPHome device appears; open **Configure** and
    assign an Assist pipeline.
-5. Say "Alexa", or press OK.
+5. Import the blueprints above and create an automation from each.
+6. Say "Alexa", or press OK.
 
 After changing anything in the core, run `esphome clean` before the next build,
 otherwise ESPHome reuses the cached copy of the remote package.
 
+## Documentation
+
+| | |
+|---|---|
+| [Installation](docs/installation.md) | Backup, the thin config, first flash, updates, adding it to Home Assistant |
+| [Blueprints](docs/blueprints.md) | The four blueprints and every device action they call |
+| [Screens and buttons](docs/screens.md) | Every screen, the buttons, the skins, the languages, the settings in Home Assistant |
+| [Battery and power](docs/power.md) | Measured battery life, the battery saver, light sleep, how often the panel refreshes |
+| [Troubleshooting](docs/troubleshooting.md) | Wi-Fi, "No HA", a wake word that does not react, no sound, ghosting, logs |
+| [Architecture](docs/architecture.md) | For contributors: the driver, the refresh policy, the skin API, translations, audio |
+| [Hardware notes](docs/HARDWARE.md) | Pin map, power latch, battery curve, codec, what other Note 4 projects found |
+
 ## Roadmap
 
-- [x] E-paper driver ported from Zectrix's reference (full 1-bit, partial 1-bit, full 16-grey), on its own task
+- [x] E-paper driver ported from Zectrix's reference (full 1-bit, partial 1-bit, full 16 greys), on its own task
 - [x] Voice side ported from the [Box-3 project](https://github.com/MichalZaniewicz/esphome-esp32-s3-box-3-va): wake word, echo cancellation, timers, "Stop"
-- [x] Eight skins, six screen languages
-- [x] Three Home Assistant blueprints
-- [x] Compiles in CI with every skin and language
-- [ ] The device arrives; full flash backup
-- [ ] Bring-up: power latch on battery, speaker and microphone, echo-cancellation reference, refresh timings ([checklist](docs/HARDWARE.md#bring-up-checklist))
-- [ ] Skins tuned on the real panel (raster, ghosting, contrast)
-- [ ] Battery life measured
+- [x] Runs on a Note 4: power latch, speaker and microphone at 48 kHz, echo-cancellation reference, refresh timings ([bring-up](docs/HARDWARE.md#bring-up-checklist))
+- [x] Nine skins tuned on the real panel, partial refreshes on top of a 16-grey page
+- [x] Today's plan, the house page and the night clock
+- [x] Four Home Assistant blueprints
+- [x] Battery saver with light sleep, fewer full refreshes
+- [ ] Battery life over a full day and night, measured
+- [ ] A setup wizard that writes the config and the automations
 - [ ] First release
 
 ## Reference
@@ -235,15 +265,19 @@ otherwise ESPHome reuses the cached copy of the remote package.
 
 <br>
 
-Home Assistant pushes what the page of the day shows. The actions appear as
-`esphome.<name>_<action>`, e.g. `esphome.note4_va_set_now`.
+Home Assistant pushes what the pages show. The actions appear as
+`esphome.<name>_<action>`, e.g. `esphome.note4_va_set_now`. The blueprints call
+them for you; [docs/blueprints.md](docs/blueprints.md) has the details.
 
 | Action | Variables | What it does |
 |---|---|---|
-| `set_now` | `level` int (0 brief, 1 to do, 2 alarm), `title`, `body`, `detail`, `icon` | The "Now" card: what matters right now. Level 2 is drawn in negative and brings the page of the day up. Icons: `window`, `wind`, `plant`, `vacuum`, `school`, `flood`, `smoke`, `brief` |
+| `set_now` | `level` int (0 brief, 1 to do, 2 alarm), `title`, `body`, `detail`, `icon` | The "Now" card. Level 2 is drawn in negative and brings the page of the day up. Icons: `window`, `wind`, `plant`, `vacuum`, `school`, `flood`, `smoke`, `brief` |
 | `set_forecast` | `day`, `date`, `hi` float, `lo` float, `summary`, `detail`, `temps` float[19], `rain` float[19], `rain_start` float, `wind`, `humidity`, `sunrise`, `sunset` | Tomorrow's forecast. `temps` / `rain` (mm) are hourly for 6:00-24:00; `rain_start` is an hour (15.5 = 15:30), negative for none |
 | `set_events` | `starts` float[], `ends` float[], `titles` string[], `next_time`, `next_title`, `next_in` | Today's timeline (hours as floats) and the "next" line |
-| `show_screen` | `name`: `idle`, `weather`, `timer` | Switch screen. Ignored during a conversation |
+| `set_allday` | `titles` string[] | Today's all-day items |
+| `set_home` | `labels` string[], `values` string[], `alerts` bool[] | The house page, up to eight cells |
+| `set_home_icons` | `icons` string[] | One pictogram per house cell |
+| `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switch screen. Ignored during a conversation |
 
 ```yaml
 action: esphome.note4_va_set_now
@@ -254,7 +288,6 @@ data:
   detail: "heating paused"
   icon: window
 ```
-
 
 Weather now comes from `weather_entity` on its own (its state and its
 `temperature` attribute); today's high/low from the optional
@@ -267,12 +300,13 @@ Weather now comes from `weather_entity` on its own (its state and its
 
 <br>
 
-The panel can draw 16 greys, but only on a full refresh, which takes about 7 s;
-partial refreshes are 1-bit. So screens with something live on them (the clock,
-a countdown, the typing) run 1-bit with a Bayer raster for their tones, and the
-**16 greys** switch lets the static forecast screen use real greys.
-[docs/HARDWARE.md](docs/HARDWARE.md) has the details and the timings measured by
-other NOTE4 projects.
+The panel draws 16 greys only on a full refresh, which takes about 6.6 s;
+partial refreshes (about 0.8 s) are 1-bit. On the real panel a 1-bit partial on
+top of a grey page turned out clean, so the page of the day is a 16-grey page
+with the clock ticking on top, renewed once an hour. Conversation and timer
+screens stay black and white for speed. The **16 greys** switch turns all of it
+1-bit. [docs/HARDWARE.md](docs/HARDWARE.md) and
+[docs/architecture.md](docs/architecture.md) have the details.
 
 </details>
 
@@ -290,10 +324,10 @@ base/
   sounds/                # wake beep, boot chime, timer alarm
 components/
   zectrix_epd/           # e-paper display driver (SSD2683, ported from Zectrix)
-  note4_ui/              # UI model, refresh policy, skins, string tables
-blueprints/automation/   # the three Home Assistant blueprints
+  note4_ui/              # UI model, refresh policy, skins, shared pages, string tables
+blueprints/automation/   # the four Home Assistant blueprints
 ci/local.yaml            # validates/compiles the working tree (CI uses this)
-docs/HARDWARE.md         # pin map, power latch, battery, refresh limits, bring-up
+docs/                    # documentation, hardware notes, media
 ```
 
 </details>
@@ -304,8 +338,8 @@ The e-paper panel driver is ported from Zectrix's ESP-IDF `zectrix_epd`
 component (MIT, see `components/zectrix_epd/LICENSE-zectrix-epd`). Audio:
 [n-IA-hane/esphome-audio-stack](https://github.com/n-IA-hane/esphome-audio-stack).
 The timer sound is Home Assistant Voice PE's. Device photo: Zectrix; the screens
-on it are simulated. Hardware notes owe a lot to the NOTE4 community firmware
-projects listed in [docs/HARDWARE.md](docs/HARDWARE.md).
+on it are real frames captured from the panel. Hardware notes owe a lot to the
+NOTE4 community firmware projects listed in [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## License
 
