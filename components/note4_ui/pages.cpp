@@ -148,10 +148,12 @@ void agenda(Display &d, const Model &m, const PageFonts &f) {
 static void home_icon(Display &d, const std::string &k, int x, int y, Color c, Color bg) {
   const float cx = x + 12, cy = y + 12;
   if (k == "temp") {
-    stroke_round(d, x + 9, y + 1, 7, 16, 3, c, 2);
-    ring(d, cx + 0.5f, y + 19, 4.5f, 2, c);
-    fill_circle(d, cx + 0.5f, y + 19, 2.5f, c);
-    fill_rect(d, x + 11, y + 9, 3, 9, c);
+    // tube, a solid bulb, and the column rising out of it
+    stroke_round(d, x + 8, y, 9, 18, 4, c, 2);
+    fill_circle(d, cx + 0.5f, y + 18.5f, 5.5f, c);
+    fill_rect(d, x + 11, y + 6, 3, 10, c);
+    for (int i = 0; i < 3; i++)
+      fill_rect(d, x + 18, y + 3 + i * 4, 3, 1, c);
   } else if (k == "humidity" || k == "leak") {
     thick_line(d, cx - 6, cy + 1.5f, cx, cy - 10, 2, c, true);
     thick_line(d, cx + 6, cy + 1.5f, cx, cy - 10, 2, c, true);

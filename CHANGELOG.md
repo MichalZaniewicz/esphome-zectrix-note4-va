@@ -6,6 +6,17 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### The house page, redesigned (2026-12-01)
+- **Layout:**
+  - Cells on hairlines instead of eight identical grey boxes.
+  - Each cell has a pictogram, a caps label and the value.
+  - Numbers are set large, with the decimals and unit smaller ("21,5°"), in a new digits-only font (`page_value`).
+- **Pictograms:** temperature, humidity, window and door (each shut or open), vacuum, power, leak, smoke, light, lock and plant.
+  - The house blueprint sends the right one per entity in a new action, `set_home_icons`.
+  - `set_home` is unchanged, so an older blueprint still works and its cells guess the pictogram from the value.
+- **Status line:** the header says "All fine", or "Alert! Kitchen window" (+N more).
+- **Alerts:** a cell that needs attention is inverted.
+
 ### Battery (2026-12-01)
 Measured on battery: about 4.2 %/h, a day on a charge, flat with no spikes.
 The always-on microphone and wake word inference are most of that.
