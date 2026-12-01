@@ -81,7 +81,7 @@ def main() -> None:
         text = re.sub(r"\A# [^\n]*\n+", "", text)
         if page == "Home":
             # The index gets the device and a pointer to the README.
-            text = (f'<img src="{RAW}docs/media/hero@2x.png" alt="The Zectrix Note 4 showing a typed answer" width="100%">\n\n'
+            text = (f'<img src="{RAW}docs/media/hero.webp" alt="The Zectrix Note 4 showing a typed answer" width="100%">\n\n'
                     + text)
             text += (f"\nThe [README]({BLOB}README.md) has the overview: the video, the screens, the skins "
                      "and the quick start.\n")
