@@ -1925,6 +1925,10 @@ script:
           const bool night = t.is_valid() && (sh > eh ? (t.hour >= sh || t.hour < eh) : (t.hour >= sh && t.hour < eh));
           const bool on_battery = !id(charging).state && !id(charge_complete).state;
           const bool allowed = !(id(quiet_night).state && night) && !(id(battery_saver).state && on_battery);
+          // Nothing listening and no USB: the chip may sleep between beacons
+          // (Note4UI::set_light_sleep). Checked on every call, since USB can
+          // come and go while the wake word stays off at night.
+          id(ui).set_light_sleep(!allowed && on_battery);
           if (allowed == id(listen_allowed)) return;
           id(listen_allowed) = allowed;
           // The page of the day says how to start a conversation.
@@ -2185,6 +2189,12 @@ output:
       ignore_strapping_warning: true
 
 binary_sensor:
+  # All five pins below are polled every loop instead of using interrupts (the
+  # ESP32 default): in light sleep (Note4UI::set_light_sleep) a GPIO edge is
+  # not a wake-up source, and one that comes while the chip sleeps - a press,
+  # USB plugged in - can be lost. The loop wakes the chip every 16 ms anyway,
+  # so a poll sees every press.
+  #
   # OK: short press talks or stops (see `ok_short`), a 2 s hold silences the
   # alarm. The hold exists because the alarm is the one thing that must be
   # stoppable without thinking about what a short press will do next.
@@ -2194,6 +2204,7 @@ binary_sensor:
   # this is a plain multi-click.
   - platform: gpio
     id: ok_button
+    use_interrupt: false  # see binary_sensor: above
     internal: true
     pin:
       number: ${button_ok}
@@ -2213,6 +2224,7 @@ binary_sensor:
 
   - platform: gpio
     id: up_button
+    use_interrupt: false  # see binary_sensor: above
     internal: true
     pin:
       number: ${button_up}
@@ -2232,6 +2244,7 @@ binary_sensor:
   # releasing the latch does nothing, so the hold just appears to be ignored.
   - platform: gpio
     id: down_button
+    use_interrupt: false  # see binary_sensor: above
     internal: true
     pin:
       number: ${button_down}
@@ -2263,6 +2276,7 @@ binary_sensor:
   # them: plain inputs, no pulls (the board has its own).
   - platform: gpio
     id: charging
+    use_interrupt: false  # see binary_sensor: above
     name: Charging
     device_class: battery_charging
     entity_category: diagnostic
@@ -2277,6 +2291,7 @@ binary_sensor:
       - script.execute: listen_policy
   - platform: gpio
     id: charge_complete
+    use_interrupt: false  # see binary_sensor: above
     name: Charged
     icon: mdi:battery-check
     entity_category: diagnostic
@@ -2761,7 +2776,9 @@ sensor:
   # is the vendor's own curve, a quadratic fitted to their cell in mV, clamped
   # to 0..100 - not a linear 3.0-4.2 V guess. Into the model too, but without a
   # refresh of its own: the status mark updates with the next one anyway, and a
-  # battery is not worth flashing an e-paper for.
+  # battery is not worth flashing an e-paper for. Read every 30 s, sent to HA
+  # every 5 min or on a jump (USB in or out): every message wakes the radio,
+  # and a cell drains well under a percent in 5 min.
   - platform: adc
     id: battery_voltage
     name: Battery voltage
@@ -2778,6 +2795,9 @@ sensor:
           window_size: 5
           send_every: 1
           send_first_at: 1
+      - or:
+          - throttle: 5min
+          - delta: 0.05
   - platform: template
     id: battery_percent
     name: Battery
@@ -2792,13 +2812,16 @@ sensor:
       const double mv = v * 1000.0;
       const double p = (-mv * mv + 9016.0 * mv - 19189000.0) / 10000.0;
       return (float) std::max(0.0, std::min(100.0, p));
+    filters:
+      - delta: 0   # only when it changes
     on_value:
       - lambda: |-
           if (!std::isnan(x)) id(ui).model().battery = (int) lroundf(x);
 
   # How long the panel takes, per kind of refresh, as last measured by the
   # driver. The numbers that say whether a skin's live regions are small
-  # enough, and what the 16-grey switch costs.
+  # enough, and what the 16-grey switch costs. Sent only when they change,
+  # that is after a refresh of that kind.
   - platform: template
     name: "Diag: full refresh (1-bit)"
     unit_of_measurement: ms
@@ -2806,6 +2829,8 @@ sensor:
     entity_category: diagnostic
     update_interval: 30s
     lambda: return id(epd).last_full_mono_ms();
+    filters:
+      - delta: 0   # only when it changes
   - platform: template
     name: "Diag: full refresh (16 grey)"
     unit_of_measurement: ms
@@ -2813,6 +2838,8 @@ sensor:
     entity_category: diagnostic
     update_interval: 30s
     lambda: return id(epd).last_full_gray_ms();
+    filters:
+      - delta: 0   # only when it changes
   - platform: template
     name: "Diag: partial refresh"
     unit_of_measurement: ms
@@ -2820,6 +2847,8 @@ sensor:
     entity_category: diagnostic
     update_interval: 30s
     lambda: return id(epd).last_partial_ms();
+    filters:
+      - delta: 0   # only when it changes
 
   - platform: debug
     free:

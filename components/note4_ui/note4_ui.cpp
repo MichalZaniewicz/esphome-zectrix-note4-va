@@ -7,6 +7,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #ifdef USE_NOTE4_PM
+#include "driver/gpio.h"
 #include "esp_pm.h"
 #endif
 
@@ -64,25 +65,50 @@ bool Skin::gray_allowed(Screen s) const {
 
 // ---------------------------------------------------------------------------
 void Note4UI::setup() {
-#ifdef USE_NOTE4_PM
   // Dynamic frequency scaling: full speed while there is work (the wake word,
-  // audio, a refresh), down to cpu_min_mhz when idle. No light sleep: the
-  // microphone and the radio must keep running. Drivers that need a fixed
-  // clock (I2S, SPI) hold their own power-management locks.
-  if (this->cpu_min_mhz_ > 0) {
-    esp_pm_config_t pm = {};
-    pm.max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
-    pm.min_freq_mhz = this->cpu_min_mhz_;
-    pm.light_sleep_enable = false;
-    const esp_err_t err = esp_pm_configure(&pm);
-    ESP_LOGI(TAG, "CPU %d-%d MHz: %s", pm.min_freq_mhz, pm.max_freq_mhz, esp_err_to_name(err));
-  }
-#endif
+  // audio, a refresh), down to cpu_min_mhz when idle. Light sleep only on
+  // request (set_light_sleep): the microphone and USB must keep running.
+  // Drivers that need a fixed clock (I2S, SPI) hold their own power-management
+  // locks.
+  this->pm_apply_(false);
   if (this->skin_ == nullptr && !this->skins_.empty())
     this->skin_ = this->skins_.front();
   // First picture after boot.
   this->dirty_full_ = true;
   this->dirty_live_ = false;
+}
+
+void Note4UI::pm_apply_(bool light_sleep) {
+#ifdef USE_NOTE4_PM
+  if (this->cpu_min_mhz_ <= 0)
+    return;
+  if (light_sleep) {
+    // ESP-IDF isolates every pin while the chip sleeps (a workaround for
+    // resets on S3 inputs). Here that would drop GPIO17, which holds the power
+    // on, the codec rail and the pull-ups of the buttons: the board would
+    // switch itself off. Every pin keeps its configuration instead. (The
+    // resets need a >6 V static pulse on a bare input; ours sit behind
+    // buttons and the charger, and the worst case is a reboot.)
+    for (int pin = 0; pin < GPIO_NUM_MAX; pin++) {
+      if (GPIO_IS_VALID_GPIO(pin))
+        gpio_sleep_sel_dis((gpio_num_t) pin);
+    }
+  }
+  esp_pm_config_t pm = {};
+  pm.max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+  pm.min_freq_mhz = this->cpu_min_mhz_;
+  pm.light_sleep_enable = light_sleep;
+  const esp_err_t err = esp_pm_configure(&pm);
+  if (err == ESP_OK)
+    this->light_sleep_ = light_sleep;
+  ESP_LOGI(TAG, "CPU %d-%d MHz, light sleep %s: %s", pm.min_freq_mhz, pm.max_freq_mhz, light_sleep ? "on" : "off",
+           esp_err_to_name(err));
+#endif
+}
+
+void Note4UI::set_light_sleep(bool on) {
+  if (on != this->light_sleep_)
+    this->pm_apply_(on);
 }
 
 void Note4UI::add_skin(Skin *s) {
