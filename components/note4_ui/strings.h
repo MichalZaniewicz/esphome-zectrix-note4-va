@@ -64,6 +64,7 @@ struct Strings {
   const char *forecast = "";        // "Forecast"
   const char *summary_label = "";   // "Info"
   const char *attention = "";       // "Alert!"
+  const char *home_ok = "";         // house page, nothing needs attention: "All fine"
   const char *buttons = "";         // "Buttons"
   const char *wake_word = "";       // "Wake word"
   const char *room = "";            // "Room"

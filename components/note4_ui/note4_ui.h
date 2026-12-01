@@ -94,7 +94,10 @@ struct Model {
   std::vector<std::string> allday;     // today's all-day items ("Kacper: quiz in Polish")
 
   // the house (set_home): one row per entity HA picked
-  struct HomeRow { std::string label, value; bool alert; };
+  // icon: what the cell shows (temp, humidity, window, window_open, door, door_open, vacuum,
+  // power, leak, smoke, light, lock, plant), sent by the house blueprint; empty = guessed
+  // from the value ("21,5°" a temperature, "45%" humidity) or none.
+  struct HomeRow { std::string label, value; bool alert; std::string icon; };
   std::vector<HomeRow> home;
   std::string next_time, next_title, next_in;  // "17:00", "Parcel pickup", "in 2 h 18 min" (all from HA)
 
@@ -240,6 +243,8 @@ class Note4UI : public Component {
 
   // Fonts of the shared pages (core.yaml page_*).
   void set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label);
+  // Optional: the house page's numbers (digits and - , . only). Call after set_page_fonts.
+  void set_page_value_font(Font *value);
 
  protected:
   std::vector<Rect> live_(Screen s) const;
