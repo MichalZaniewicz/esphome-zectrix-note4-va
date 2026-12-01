@@ -47,7 +47,11 @@ which silently removes any <img> placed inside it. -->
 
 <div align="center">
 
-<!-- VIDEO: the narrated video (note4-video.mp4) goes here; drag it into this spot in GitHub's editor. -->
+
+
+https://github.com/user-attachments/assets/739e57ce-5302-49bd-9ff6-e4ff90930f4c
+
+
 
 <img src="docs/media/trailer.webp" alt="The device in action: a conversation, the page of the day, the forecast, the Now card, the skins" width="100%">
 
