@@ -182,8 +182,10 @@ void PosterSkin::idle_(Display &d, const Model &m) {
     if (sp != std::string::npos)
       text(d, f_head_, 214 + measure(f_num_, num) + 6, 289, paper(), tm.substr(sp + 1), Align::LEFT, ink());
   } else {
-    text(d, f_label_, 214, 254, paper(), upper(T.say), Align::LEFT, ink(), 1.5f);
-    text(d, f_head_, 214, 287, paper(), fit(f_head_, subst(T.quoted, m.wake_word), 172), Align::LEFT, ink());
+    // With the wake word off, the button is the way in.
+    text(d, f_label_, 214, 254, paper(), upper(m.listening ? T.say : T.press), Align::LEFT, ink(), 1.5f);
+    text(d, f_head_, 214, 287, paper(), m.listening ? fit(f_head_, subst(T.quoted, m.wake_word), 172) : std::string("OK"),
+         Align::LEFT, ink());
   }
 }
 

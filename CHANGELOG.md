@@ -6,6 +6,20 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Battery (2026-12-01)
+Measured on battery: about 4.2 %/h, a day on a charge, flat with no spikes.
+The always-on microphone and wake word inference are most of that.
+- **"Quiet at night"** (switch, off by default): no wake word during the night
+  page's hours.
+- **"Battery saver"** (switch, off by default): no wake word while on battery
+  (neither charging nor charged). The OK button still starts a conversation,
+  and the page of the day says so ("Press OK and ask") where it showed the
+  wake word.
+- **The CPU scales its frequency:** 240 MHz while the wake word, audio or a
+  refresh needs it, 80 MHz when idle (`note4_ui: cpu_min_mhz`).
+- **The panel's charge pump is off between refreshes**
+  (`power_off_between_refreshes`).
+
 ### Every skin polished to the atlas standard (2026-11-30)
 - **All nine skins:**
   - The conversation steps sit in the top bar of listening, thinking and answer (`uu::steps_strip`).

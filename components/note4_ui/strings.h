@@ -100,6 +100,8 @@ struct Strings {
   // ---- patterns, "{}" = the argument (see subst()) ----
   const char *quoted = "";      // "“{}”"
   const char *say_wake = "";    // "Say “{}”"
+  const char *press = "";       // "Press": the wake word is off, the OK button starts a conversation
+  const char *press_ok = "";    // "Press OK and ask"
   const char *of_total = "";    // "of {}"   (timer total)
   const char *ends_at = "";     // "ends {}" (timer end time)
   const char *until = "";       // "until {}"

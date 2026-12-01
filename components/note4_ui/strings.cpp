@@ -339,6 +339,8 @@ static Strings make_en() {
 
   s.quoted = "“{}”";
   s.say_wake = "Say “{}”";
+  s.press = "Press";
+  s.press_ok = "Press OK and ask";
   s.of_total = "of {}";
   s.ends_at = "ends {}";
   s.until = "until {}";
@@ -459,6 +461,8 @@ static Strings make_pl() {
 
   s.quoted = "„{}”";
   s.say_wake = "Powiedz „{}”";
+  s.press = "Naciśnij";
+  s.press_ok = "Naciśnij OK i zapytaj";
   s.of_total = "z {}";
   s.ends_at = "koniec {}";
   s.until = "do {}";
@@ -580,6 +584,8 @@ static Strings make_de() {
 
   s.quoted = "„{}“";
   s.say_wake = "Sag „{}“";
+  s.press = "Drück";
+  s.press_ok = "Drück OK und frag";
   s.of_total = "von {}";
   s.ends_at = "Ende {}";
   s.until = "bis {}";
@@ -700,6 +706,8 @@ static Strings make_nl() {
 
   s.quoted = "“{}”";
   s.say_wake = "Zeg “{}”";
+  s.press = "Druk";
+  s.press_ok = "Druk op OK en vraag";
   s.of_total = "van {}";
   s.ends_at = "eindigt {}";
   s.until = "tot {}";
@@ -821,6 +829,8 @@ static Strings make_fr() {
 
   s.quoted = "« {} »";
   s.say_wake = "Dites « {} »";
+  s.press = "Appuyez";
+  s.press_ok = "Appuyez sur OK et demandez";
   s.of_total = "sur {}";
   s.ends_at = "fin {}";
   s.until = "jusqu'à {}";
@@ -942,6 +952,8 @@ static Strings make_es() {
 
   s.quoted = "«{}»";
   s.say_wake = "Di «{}»";
+  s.press = "Pulsa";
+  s.press_ok = "Pulsa OK y pregunta";
   s.of_total = "de {}";
   s.ends_at = "termina {}";
   s.until = "hasta las {}";
