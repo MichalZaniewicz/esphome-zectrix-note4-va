@@ -6,6 +6,9 @@
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
+#ifdef USE_NOTE4_PM
+#include "esp_pm.h"
+#endif
 
 namespace esphome {
 namespace note4_ui {
@@ -61,6 +64,20 @@ bool Skin::gray_allowed(Screen s) const {
 
 // ---------------------------------------------------------------------------
 void Note4UI::setup() {
+#ifdef USE_NOTE4_PM
+  // Dynamic frequency scaling: full speed while there is work (the wake word,
+  // audio, a refresh), down to cpu_min_mhz when idle. No light sleep: the
+  // microphone and the radio must keep running. Drivers that need a fixed
+  // clock (I2S, SPI) hold their own power-management locks.
+  if (this->cpu_min_mhz_ > 0) {
+    esp_pm_config_t pm = {};
+    pm.max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    pm.min_freq_mhz = this->cpu_min_mhz_;
+    pm.light_sleep_enable = false;
+    const esp_err_t err = esp_pm_configure(&pm);
+    ESP_LOGI(TAG, "CPU %d-%d MHz: %s", pm.min_freq_mhz, pm.max_freq_mhz, esp_err_to_name(err));
+  }
+#endif
   if (this->skin_ == nullptr && !this->skins_.empty())
     this->skin_ = this->skins_.front();
   // First picture after boot.

@@ -81,6 +81,7 @@ struct Model {
   bool wifi = false;
   bool ha = false;
   std::string wake_word = "Alexa";
+  bool listening = true;  // false: the wake word is off (quiet hours, battery saver), the OK button talks
 
   // weather now (idle)
   float temp_now = NAN, temp_hi = NAN, temp_lo = NAN;
@@ -203,6 +204,8 @@ class Note4UI : public Component {
   float get_setup_priority() const override { return setup_priority::LATE; }
 
   void set_display(Display *d) { display_ = d; }
+  // CPU frequency scaling: the CPU may drop to this many MHz when idle (0 = off).
+  void set_cpu_min_mhz(int mhz) { cpu_min_mhz_ = mhz; }
   // Driver hook, set from YAML: performs the refresh the UI decided on.
   void set_refresh_handler(std::function<void(Refresh, const std::vector<Rect> &)> h) { refresh_ = std::move(h); }
 
@@ -250,6 +253,7 @@ class Note4UI : public Component {
   Model model_;
   bool gray_enabled_{true};
   bool gray_live_{false};
+  int cpu_min_mhz_{0};
   uint32_t partials_since_full_{0};
   bool dirty_full_{false}, dirty_live_{false};
   uint32_t last_request_ms_{0};

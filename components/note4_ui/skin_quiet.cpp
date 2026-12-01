@@ -105,8 +105,9 @@ void QuietSkin::idle_(Display &d, const Model &m) {
     if (!m.timer_end.empty())
       text(d, f_small_, x, 274, MUTED, subst(T.until, m.timer_end));
   } else {
-    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, T.say, 116));
-    text(d, f_body_, x, 252, ink(), fit(f_body_, subst(T.quoted, m.wake_word), 116));
+    // With the wake word off, the button is the way in.
+    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, m.listening ? T.say : T.press, 116));
+    text(d, f_body_, x, 252, ink(), m.listening ? fit(f_body_, subst(T.quoted, m.wake_word), 116) : std::string("OK"));
     text(d, f_small_, x, 274, MUTED, fit(f_small_, T.and_ask, 116));
   }
 }

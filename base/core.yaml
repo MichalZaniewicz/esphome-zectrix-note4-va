@@ -751,11 +751,17 @@ display:
   - platform: zectrix_epd
     id: epd
     update_interval: never
+    # The panel's charge pump off between refreshes: it costs a few ms at the
+    # start of each refresh and saves its idle current the rest of the time.
+    power_off_between_refreshes: true
     lambda: id(ui).draw(it);
 
 note4_ui:
   id: ui
   display_id: epd
+  # Dynamic frequency scaling: 240 MHz while the wake word, audio or a refresh
+  # needs it, 80 MHz when idle.
+  cpu_min_mhz: 80
 
 ###############################################################################
 # AUDIO
@@ -1372,6 +1378,12 @@ globals:
     type: int
     restore_value: false
     initial_value: "0"
+  # Whether the wake word may listen now: "Quiet at night" and "Battery saver"
+  # (listen_policy). Off, a conversation starts with the button only.
+  - id: listen_allowed
+    type: bool
+    restore_value: false
+    initial_value: "true"
   # Set while the wake beep plays, so the stop word does not arm for it.
   - id: wake_sound_active
     type: bool
@@ -1832,7 +1844,7 @@ script:
             and:
               - not:
                   - voice_assistant.is_running:
-              - lambda: return id(wake_word_engine_location).current_option() == "On device";
+              - lambda: return id(listen_allowed) && id(wake_word_engine_location).current_option() == "On device";
           then:
             - lambda: id(va).set_use_wake_word(false);
             - micro_wake_word.start:
@@ -1841,7 +1853,7 @@ script:
             and:
               - not:
                   - voice_assistant.is_running:
-              - lambda: return id(wake_word_engine_location).current_option() == "In Home Assistant";
+              - lambda: return id(listen_allowed) && id(wake_word_engine_location).current_option() == "In Home Assistant";
           then:
             - lambda: id(va).set_use_wake_word(true);
             - voice_assistant.start_continuous:
@@ -1859,6 +1871,33 @@ script:
             lambda: return id(wake_word_engine_location).current_option() == "On device";
           then:
             - micro_wake_word.stop:
+
+  # LISTENING POLICY. "Quiet at night": no wake word during the night page's
+  # hours. "Battery saver": no wake word while running on battery (neither
+  # charging nor charged means no USB). The always-on microphone and wake word
+  # inference are most of the battery drain (~4 %/h measured, about a day on a
+  # charge); without them a conversation starts with the button. Applied on a
+  # change only, and never in the middle of one: a conversation that is running
+  # ends normally, and start_wake_word, which it calls at the end, checks the
+  # flag.
+  - id: listen_policy
+    then:
+      - lambda: |-
+          if (!id(ui_ready)) return;  // the switches restore during setup; the interval catches up
+          const auto t = id(rtc_time).now();
+          const int sh = ${night_start}, eh = ${night_end};
+          const bool night = t.is_valid() && (sh > eh ? (t.hour >= sh || t.hour < eh) : (t.hour >= sh && t.hour < eh));
+          const bool on_battery = !id(charging).state && !id(charge_complete).state;
+          const bool allowed = !(id(quiet_night).state && night) && !(id(battery_saver).state && on_battery);
+          if (allowed == id(listen_allowed)) return;
+          id(listen_allowed) = allowed;
+          // The page of the day says how to start a conversation.
+          id(ui).model().listening = allowed;
+          id(ui_status_changed).execute();
+          ESP_LOGI("listen", "Wake word %s (night %s, on battery %s)", allowed ? "on" : "off - button only",
+                   night ? "yes" : "no", on_battery ? "yes" : "no");
+          if (allowed) id(start_wake_word).execute();
+          else if (!id(va).is_running()) id(stop_wake_word).execute();
 
   # STOP: everything it can stop, in the order that matters: the alarm first
   # (it is the loudest and the most likely reason to reach for it), then a
@@ -2014,6 +2053,12 @@ script:
 # something else entirely; getting that test wrong would restart the stream
 # every 40 seconds forever. Left deliberately uncovered rather than guessed.
 interval:
+  # The listening policy also follows the clock (night hours); the charger
+  # lines and the switches call it on their own changes.
+  - interval: 30s
+    then:
+      - script.execute: listen_policy
+
   # HOME ASSISTANT LINK. Only a client subscribed to states counts: that is
   # Home Assistant. A log viewer or an OTA upload is an API client too, and
   # does not. Redraws only when the answer changes.
@@ -2073,7 +2118,7 @@ interval:
               - not:
                   micro_wake_word.is_running:
               - switch.is_off: mute
-              - lambda: return id(wake_word_engine_location).current_option() == "On device";
+              - lambda: return id(listen_allowed) && id(wake_word_engine_location).current_option() == "On device";
           then:
             - lambda: id(deaf_ticks)++;
           else:
@@ -2193,6 +2238,7 @@ binary_sensor:
       - delayed_on_off: 500ms
     on_state:
       - lambda: id(ui).model().charging = x;
+      - script.execute: listen_policy
   - platform: gpio
     id: charge_complete
     name: Charged
@@ -2203,6 +2249,8 @@ binary_sensor:
       mode: INPUT
     filters:
       - delayed_on_off: 500ms
+    on_state:
+      - script.execute: listen_policy
 
 button:
   # A plain reboot from Home Assistant. Worth having because the audio stack can
@@ -2296,6 +2344,31 @@ number:
           id(mww_mic_src)->set_gain_factor((uint8_t) x);
 
 switch:
+  # Listening policy (script listen_policy). Both off by default: out of the
+  # box the device always listens, as a voice assistant is expected to.
+  - platform: template
+    id: quiet_night
+    name: "Quiet at night"
+    icon: mdi:sleep
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    on_turn_on:
+      - script.execute: listen_policy
+    on_turn_off:
+      - script.execute: listen_policy
+  - platform: template
+    id: battery_saver
+    name: "Battery saver"
+    icon: mdi:battery-heart-variant
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    on_turn_on:
+      - script.execute: listen_policy
+    on_turn_off:
+      - script.execute: listen_policy
+
   # The night clock between night_start and night_end (substitutions).
   - platform: template
     id: night_page

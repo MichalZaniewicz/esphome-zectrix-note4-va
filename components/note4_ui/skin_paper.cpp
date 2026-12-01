@@ -208,7 +208,7 @@ void PaperSkin::idle_(Display &d, const Model &m) {
     text(d, f_.l11i, xs[2] + 10, cy + 77, K, fit_phrase(f_.l11i, m.fc_detail, cw - 20));
   }
 
-  text(d, f_.l10b, 200, 295, K, subst(T.say_wake, m.wake_word), Align::CENTER, paper(), 0.8f);
+  text(d, f_.l10b, 200, 295, K, m.listening ? subst(T.say_wake, m.wake_word) : std::string(T.press_ok), Align::CENTER, paper(), 0.8f);
 }
 
 // "Next": the time, the title, how long until it. A title too long for one
