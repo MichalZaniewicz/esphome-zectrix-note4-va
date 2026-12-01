@@ -286,10 +286,16 @@ void PixelSkin::idle_(Display &d, const Model &m) {
       const std::string hl = temp_str(m.fc_hi, false) + "/" + temp_str(m.fc_lo, false);
       Font *tf = measure(f_m_, hl) <= 100 ? f_m_ : f_vt_;
       text(d, tf, 278, 176, ink(), hl);
+      // Four lines under the temperatures: the summary first, then the detail
+      // only if it fits whole. A detail cut to "cały dzie…" said nothing.
       auto l = wrap_n(f_vt_, lower(m.fc_summary), WIN_TEXT_W, 3);
+      if (!m.fc_detail.empty()) {
+        const auto det = wrap(f_vt_, lower(m.fc_detail), WIN_TEXT_W);
+        if (l.size() + det.size() <= 4)
+          l.insert(l.end(), det.begin(), det.end());
+      }
       for (size_t i = 0; i < l.size(); i++)
         text(d, f_vt_, 278, 204 + (int) i * 20, ink(), l[i]);
-      text(d, f_vt_, 278, 276, ink(), fit(f_vt_, lower(m.fc_detail), WIN_TEXT_W));
     }
   }
 }
