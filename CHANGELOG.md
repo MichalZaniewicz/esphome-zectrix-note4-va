@@ -11,6 +11,7 @@ Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 - **Every picture is a real frame** captured from the panel's buffer (English sample data), placed on the manufacturer's photo: hero, how it works, the conversation and "Now" card loops, all nine skins, six languages, eight screens, the trailer.
 - **Documentation in `docs/`**: installation, blueprints, screens and buttons, battery and power, troubleshooting, architecture. `docs/HARDWARE.md` updated with what the device confirmed.
 - **atlas**: the "TOMORROW · …" label on the page of the day shows the summary only when it fits whole ("RAIN FRO…" before).
+- **Wiki**: a copy of `docs/`, written by `tools/sync_wiki.py` (links and images rewritten, sidebar, footer). `docs/` stays the source.
 - **dial**: tomorrow's date line falls back to the date alone rather than "tomorrow, 2 Decem…".
 
 ### Tomorrow's forecast with a wide temperature pair (2026-12-01)
