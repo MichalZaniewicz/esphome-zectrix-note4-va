@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/hero@2x.png" alt="Voice assistant on e-paper: the Zectrix Note 4 showing a typed answer" width="100%">
+<img src="docs/media/hero.webp" alt="Voice assistant on e-paper: the Zectrix Note 4 showing a typed answer" width="100%">
 
 # ESPHome Voice Assistant for the Zectrix Note 4
 
@@ -53,8 +53,6 @@ https://github.com/user-attachments/assets/739e57ce-5302-49bd-9ff6-e4ff90930f4c
 
 
 
-<img src="docs/media/trailer.webp" alt="The device in action: a conversation, the page of the day, the forecast, the Now card, the skins" width="100%">
-
 <sub>Every screen is a real frame from the panel, placed on the manufacturer's photo of the device.</sub>
 
 </div>
@@ -62,7 +60,7 @@ https://github.com/user-attachments/assets/739e57ce-5302-49bd-9ff6-e4ff90930f4c
 ## How it works
 
 <div align="center">
-<img src="docs/media/how-it-works@2x.png" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; four blueprints feed the forecast, events, the Now card and the house" width="100%">
+<img src="docs/media/how-it-works.webp" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; four blueprints feed the forecast, events, the Now card and the house" width="100%">
 </div>
 
 The wake word runs on the device. Your question goes to the Home Assistant Assist
@@ -109,26 +107,26 @@ shared by all of them.
 
 <table>
 <tr>
-<td width="33%" align="center"><img src="docs/media/skin-atlas.png" alt="atlas skin" width="100%"><br><b><code>atlas</code></b><br><sub>The flagship, designed on the panel: grey bands, a day track.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-paper.png" alt="paper skin" width="100%"><br><b><code>paper</code></b><br><sub>Serif, editorial, a notebook on the fridge.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-swiss.png" alt="swiss skin" width="100%"><br><b><code>swiss</code></b><br><sub>Strict grid, huge numerals, one black block.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-atlas.webp" alt="atlas skin" width="100%"><br><b><code>atlas</code></b><br><sub>The flagship, designed on the panel: grey bands, a day track.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-paper.webp" alt="paper skin" width="100%"><br><b><code>paper</code></b><br><sub>Serif, editorial, a notebook on the fridge.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-swiss.webp" alt="swiss skin" width="100%"><br><b><code>swiss</code></b><br><sub>Strict grid, huge numerals, one black block.</sub></td>
 </tr>
 <tr>
-<td width="33%" align="center"><img src="docs/media/skin-instrument.png" alt="instrument skin" width="100%"><br><b><code>instrument</code></b><br><sub>Monospace, numbered fields, a lab instrument.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-tiles.png" alt="tiles skin" width="100%"><br><b><code>tiles</code></b><br><sub>Rounded tiles in greys, friendly widgets.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-poster.png" alt="poster skin" width="100%"><br><b><code>poster</code></b><br><sub>Bold geometry, the clock in a black circle.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-instrument.webp" alt="instrument skin" width="100%"><br><b><code>instrument</code></b><br><sub>Monospace, numbered fields, a lab instrument.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-tiles.webp" alt="tiles skin" width="100%"><br><b><code>tiles</code></b><br><sub>Rounded tiles in greys, friendly widgets.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-poster.webp" alt="poster skin" width="100%"><br><b><code>poster</code></b><br><sub>Bold geometry, the clock in a black circle.</sub></td>
 </tr>
 <tr>
-<td width="33%" align="center"><img src="docs/media/skin-dial.png" alt="dial skin" width="100%"><br><b><code>dial</code></b><br><sub>An analogue watch face with sub-dials.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-pixel.png" alt="pixel skin" width="100%"><br><b><code>pixel</code></b><br><sub>Pixel fonts and windows, a retro handheld.</sub></td>
-<td width="33%" align="center"><img src="docs/media/skin-quiet.png" alt="quiet skin" width="100%"><br><b><code>quiet</code></b><br><sub>Almost empty: one big thing, the rest a whisper.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-dial.webp" alt="dial skin" width="100%"><br><b><code>dial</code></b><br><sub>An analogue watch face with sub-dials.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-pixel.webp" alt="pixel skin" width="100%"><br><b><code>pixel</code></b><br><sub>Pixel fonts and windows, a retro handheld.</sub></td>
+<td width="33%" align="center"><img src="docs/media/skin-quiet.webp" alt="quiet skin" width="100%"><br><b><code>quiet</code></b><br><sub>Almost empty: one big thing, the rest a whisper.</sub></td>
 </tr>
 </table>
 
 ## Six languages
 
 <div align="center">
-<img src="docs/media/languages.png" alt="The same page of the day in English, Polish, German, Dutch, French and Spanish" width="100%">
+<img src="docs/media/languages.webp" alt="The same page of the day in English, Polish, German, Dutch, French and Spanish" width="100%">
 </div>
 
 Everything the panel draws is English by default. Set `language:` in the thin
