@@ -1,0 +1,108 @@
+# Battery and power
+
+The Note 4 runs from a Li-ion cell and charges over USB-C. Out of the box the
+device always listens for its wake word, like any voice assistant, and that is
+what empties the battery. Two switches let it stop listening when that matters
+less, and the firmware saves what it can around them.
+
+## Measured battery life
+
+| Setup | Drain | Notes |
+|---|---|---|
+| Always listening (the default) | about 4 % per hour | About a day on a charge. Flat, no spikes. The always-on microphone and wake word inference are most of it. |
+| **Battery saver** on, on battery, not touched | about 0.67 % per hour | Measured over 3 hours, before light sleep was added. Roughly six times less than always listening. |
+| The same, with light sleep | still being measured | The chip now sleeps 74-83 % of the time (measured with ESP-IDF's power-management profiling), against never before. An overnight battery figure is being measured. |
+
+Conversations, screen changes and a ringing timer use more, so real use lands
+between these numbers.
+
+## The two listening switches
+
+Both are off by default, so the device always listens until you decide
+otherwise. You find them under the device's configuration in Home Assistant.
+
+| Switch | Wake word is off |
+|---|---|
+| **Battery saver** | While the device runs on battery, that is, while it is neither charging nor charged. Plug in USB and it listens again. |
+| **Quiet at night** | During the night hours, `night_start` to `night_end` (23:00 to 6:00 by default). This follows the hours even when the **Night page** switch is off. |
+
+While the wake word is off:
+
+- **A conversation starts with the OK button.** A short press works as usual.
+  The page of the day says so: "Press OK and ask" where it otherwise shows the
+  wake word.
+- A conversation that is already running when the switch takes effect ends
+  normally; the wake word stays off afterwards.
+- Everything else keeps working: the clock, Home Assistant's data, timers and
+  the alarm.
+
+The firmware re-checks the policy every 30 seconds (for the night hours), and at
+once when a switch or the charger state changes.
+
+## Light sleep
+
+When nothing listens and the device runs on battery, the ESP32-S3 goes into
+automatic light sleep: it sleeps between the ticks of the main loop and between
+Wi-Fi beacons, and stays connected. Home Assistant keeps seeing it online and
+the blueprints' data still arrives.
+
+| Condition | Light sleep |
+|---|---|
+| On battery and the wake word off (Battery saver, or Quiet at night during the night) | on |
+| USB plugged in | off (so logging over USB keeps working) |
+| The wake word listening | off (the microphone would stop with it) |
+
+Details, from `Note4UI::set_light_sleep` and `listen_policy` in
+[`base/core.yaml`](../base/core.yaml):
+
+- A conversation started with OK runs awake: the audio and the display's SPI
+  bus hold power-management locks of their own.
+- Every pin keeps its state while the chip sleeps. ESP-IDF would otherwise
+  isolate them, which would release the power latch (GPIO17) and switch the
+  board off.
+- The buttons and the charger lines are polled rather than interrupt-driven, so
+  a press while the chip sleeps is not lost. The main loop wakes the chip every
+  16 ms anyway.
+- The **Mute** switch on its own does not allow light sleep.
+
+## CPU frequency
+
+The CPU scales its clock: 240 MHz while the wake word, audio or a refresh needs
+it, 80 MHz when idle. This is the `cpu_min_mhz: 80` line of the `note4_ui:`
+block in the core. It accepts 40, 80 or 160; without it the CPU stays at full
+speed and light sleep is not available.
+
+The e-paper's charge pump is also switched off between refreshes
+(`power_off_between_refreshes: true` on the display).
+
+## How often the e-paper does a full refresh
+
+A full refresh is the visible flash of an e-paper. A 16-grey one takes about
+6.6 seconds, a black-and-white one about 1.3 seconds; the ticking clock uses
+partial refreshes (about 0.8 seconds, no flash). The page of the day used to
+flash in full about four times an hour; now:
+
+| What | When it gets a full refresh |
+|---|---|
+| The grey page of the day (with **16 greys** on) | The grey frame is renewed once an hour under the ticking clock. |
+| The night clock | Every 3 hours. |
+| The page of the day with **16 greys** off | The display driver forces a black-and-white full refresh after 30 partial ones, so about every half hour. |
+| The weather, the day brief, a moved event, "in 2 h" | They can wait: drawn at once if the last full refresh is at least 15 minutes old, otherwise together with the next one, at most 15 minutes later. |
+| An alarm or a to-do on the "Now" card, a timer starting or ending, Wi-Fi or Home Assistant lost or back, midnight | At once. |
+| Anything that changes on the plan, forecast or house page while you look at it | At once. |
+| The first 3 minutes after a boot | Everything at once, so an empty page fills up quickly. |
+
+Unchanged data from the blueprints causes no refresh at all: the device ignores
+a resend that changes nothing. The battery level never causes a refresh of its
+own; the mark updates with the next one.
+
+## What Home Assistant sees
+
+| Entity | Sent |
+|---|---|
+| **Battery voltage** | Read every 30 s and smoothed; sent every 5 minutes, or at once on a jump of 0.05 V (USB plugged in or out). Every message wakes the radio. |
+| **Battery** (%) | Computed from the voltage with the vendor's curve (see [HARDWARE.md](HARDWARE.md#battery)); sent only when it changes. |
+| **Charging**, **Charged** | The charger's two status lines, when they change. |
+
+To switch the device off on battery, hold DOWN for 3 seconds or press the
+**Power off** button in Home Assistant. On USB it keeps running.

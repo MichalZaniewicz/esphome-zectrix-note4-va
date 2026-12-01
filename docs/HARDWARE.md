@@ -2,9 +2,10 @@
 
 Everything here is what `base/core.yaml` assumes. The pin map is taken from
 Zectrix's own reference firmware (`components/zectrix_board/include/zectrix_board_config.h`
-and `zectrix_board.cc`), not from guesswork. **None of it has been checked on a
-device by this project yet**; the bring-up list at the end is what to confirm
-first.
+and `zectrix_board.cc`), not from guesswork. It was written before the device
+arrived; since 2026-11-29 the firmware runs on a Note 4 and the pin map, the
+power latch, the codec and the panel all work as described here. Where the
+measurements changed a decision, the section says so.
 
 ## Board
 
@@ -119,26 +120,33 @@ faster). The vendor driver **forbids a partial refresh after a 16-grey
 refresh**: the grey waveform leaves the panel in a state the partial waveform
 cannot start from.
 
-So any screen with live regions - the clock on the page of the day, the timer
-countdown, the listening waveform, the answer being typed - is drawn and
-refreshed 1-bit, and its flat grey fills are rendered as an 8x8 Bayer raster.
-Only screens without live regions (the forecast) may use a
-16-grey full refresh, and only while the **16 greys** switch is on. Live
-regions must sit on pure white or pure black for the same reason: a partial
-refresh is 1-bit, and grey under it turns into dots. The driver also forces a
-full 1-bit refresh after every 30 partial ones, to clear ghosting.
+That was the plan before the device arrived: every screen with live regions
+1-bit. **On the panel it turned out otherwise** (checked by eye, 2026-11-30): a
+1-bit partial refresh on top of a 16-grey page is clean, as long as the live
+regions sit on pure white or pure black (grey under a partial turns into
+dots). So the page of the day is now a 16-grey page with the clock ticking as
+partial refreshes on top, and the UI renews the grey frame itself once an hour
+(every 3 hours on the night clock). Conversation and timer screens stay 1-bit
+for speed. With the **16 greys** switch off, the driver forces a full 1-bit
+refresh after every 30 partial ones, to clear ghosting.
 
 ## Bring-up checklist
+
+What was checked first on the device (all passed on 2026-11-29/30); still a
+good list if your board behaves differently.
+
 
 1. **Power latch**: on battery only, the board stays on after releasing the
    button. If it dies after a second, the latch lambda is too late or wrong.
 2. **Power key**: DOWN (GPIO18) is the hardware power-on key, not OK, so
    powering on does not hit the GPIO0 strapping pin. A 3 s DOWN hold powers off
    (battery only; on USB the latch does nothing).
-3. **I2C scan** in the boot log shows 0x18, 0x51, 0x55. Missing 0x18 means the
-   audio rail (GPIO42) is not up yet when the bus scans.
-4. **Speaker**: the boot chime and the wake beep play. If not, try
-   `audio_bus_rate: '48000'` (the Box-3 needed it through the same stack).
+3. **I2C scan** in the boot log shows 0x18 and 0x51 (on the project's board the
+   NFC chip at 0x55 did not answer; it is unused). Missing 0x18 means the audio
+   rail (GPIO42) is not up yet when the bus scans.
+4. **Speaker**: the boot chime and the wake beep play. The core's 48 kHz bus is
+   what made the speaker work here (see "Bus rate" above); 16 kHz played
+   silence.
 5. **Microphone and AEC**: STT works; the wake word is heard while a reply is
    playing (barge-in). If barge-in fails but the wake word works at rest, the
    reference channel is wrong - try `reference_channel: left`.

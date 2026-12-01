@@ -354,7 +354,12 @@ void DialSkin::weather_(Display &d, const Model &m) {
   // size in 120 px: step down to the text size instead of cutting the name.
   Font *head = measure(f_head_, m.fc_day) <= 120 ? f_head_ : f_text_;
   text(d, head, 272, 58, ink(), fit(head, m.fc_day, 120));
-  text(d, f_small_, 272, 76, MUTED, fit(f_small_, lower(T.tomorrow) + ", " + m.fc_date, 120));
+  // "tomorrow, 2 December", or the date alone when that does not fit (the
+  // weekday above already says which day) rather than "2 Decem...".
+  std::string when = lower(T.tomorrow) + ", " + m.fc_date;
+  if (measure(f_small_, when) > 120)
+    when = m.fc_date;
+  text(d, f_small_, 272, 76, MUTED, fit(f_small_, when, 120));
   // Two lines for the summary instead of an ellipsis after one word; the
   // detail moves down by what the summary used and keeps one line.
   auto sum = wrap_n(f_text_, m.fc_summary, 120, 2);

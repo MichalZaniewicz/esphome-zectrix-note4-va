@@ -6,6 +6,13 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### README and docs from the real device (2026-12-01)
+- **README rewritten** for a device that runs: work in progress instead of concept, nine skins, four blueprints, the plan, house and night pages, the battery saver.
+- **Every picture is a real frame** captured from the panel's buffer (English sample data), placed on the manufacturer's photo: hero, how it works, the conversation and "Now" card loops, all nine skins, six languages, eight screens, the trailer.
+- **Documentation in `docs/`**: installation, blueprints, screens and buttons, battery and power, troubleshooting, architecture. `docs/HARDWARE.md` updated with what the device confirmed.
+- **atlas**: the "TOMORROW · …" label on the page of the day shows the summary only when it fits whole ("RAIN FRO…" before).
+- **dial**: tomorrow's date line falls back to the date alone rather than "tomorrow, 2 Decem…".
+
 ### Tomorrow's forecast with a wide temperature pair (2026-12-01)
 "-7°" ran into the wind and humidity in atlas; a pair like "-12° -18°" broke four skins. Checked on the device with "0° -7°" and "-12° -18°".
 - **atlas**: the right column keeps 12 px from the temperatures. What does not fit moves to the line under the summary, wind first, then humidity, then sunrise and sunset; a bare "95%" never stands alone.

@@ -2670,7 +2670,7 @@ select:
       - Both
     initial_option: ${tts_output_default}
 
-  # THE LOOK. All eight are listed whether or not they are in the build, so the
+  # THE LOOK. All nine are listed whether or not they are in the build, so the
   # entity is the same on every device; a skin that is not compiled in is
   # refused by set_skin(), and the select goes back to the one still showing.
   - platform: template
