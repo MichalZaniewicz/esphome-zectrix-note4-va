@@ -168,7 +168,23 @@ void Note4UI::changed(bool live) {
   this->loop();
 }
 
+void Note4UI::changed_lazy() {
+  this->dirty_lazy_ = true;
+  this->loop();
+}
+
 void Note4UI::loop() {
+  if (this->dirty_lazy_ && !this->dirty_full_) {
+    if (this->screen_ != Screen::IDLE) {
+      this->dirty_lazy_ = false;  // the page of the day is redrawn in full when it comes back
+    } else if (this->last_full_ms_ == 0 || millis() - this->last_full_ms_ >= LAZY_GAP_MS ||
+               millis() < LAZY_AFTER_BOOT_MS) {
+      // Right after boot HA refills everything, and an empty page must not
+      // wait a quarter of an hour for it.
+      this->dirty_full_ = true;
+      this->dirty_live_ = false;
+    }
+  }
   if (!this->dirty_full_ && !this->dirty_live_)
     return;
   if (!this->refresh_)
@@ -183,7 +199,7 @@ void Note4UI::loop() {
   // Grey page with partial ticks on top: the driver's ghosting guard would
   // repaint it 1-bit, so the UI renews the grey frame itself.
   if (!full && this->gray_live_ && (this->screen_ == Screen::IDLE || this->screen_ == Screen::NIGHT) &&
-      this->partials_since_full_ >= GRAY_LIVE_RENEW)
+      this->partials_since_full_ >= (this->screen_ == Screen::NIGHT ? GRAY_NIGHT_RENEW : GRAY_LIVE_RENEW))
     full = true;
   if (!full) {
     if (this->skin_ != nullptr)
@@ -227,6 +243,11 @@ void Note4UI::request_(Refresh r, const std::vector<Rect> &rects) {
   this->refresh_(r, rects);
   uint32_t t = millis();
   this->last_request_ms_ = t != 0 ? t : 1;
+  if (r != Refresh::PARTIAL) {
+    // A full refresh draws whatever data was waiting.
+    this->last_full_ms_ = this->last_request_ms_;
+    this->dirty_lazy_ = false;
+  }
 }
 
 std::vector<Rect> Note4UI::live_(Screen s) const {

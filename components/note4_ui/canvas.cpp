@@ -117,11 +117,12 @@ static display::TextAlign baseline_align(Align a) {
 // advance. Negative spacing (tightened display numerals) stays on advances:
 // the designed digit spacing is what it tightens. `emit` gets each glyph's x
 // relative to the run start; returns the run width.
+static int space_extra(Font *f);
 template<typename F> static int ls_run(Font *f, const std::string &s, float ls, F &&emit) {
   // Ink-to-ink gap: the spacing plus about one pixel of side bearing, which is
   // what advance + spacing gave on average.
   const int gap = (int) (ls + 1.0f);
-  int pen = 0, ink_right = 0;
+  int pen = 0, ink_right = 0, sp_extra = -1;
   float penf = 0;
   bool inked = false;
   char buf[8];
@@ -142,7 +143,13 @@ template<typename F> static int ls_run(Font *f, const std::string &s, float ls, 
     // space, so "no width" alone does not catch it.
     const bool blank = cp == ' ' || cp == 0xA0 || cp == 0x2009 || cp == 0x202F;
     if (blank || g == nullptr || g->width <= 0) {
-      pen = (inked ? ink_right : pen) + advance_of(f, cp, buf) + (int) std::lround(ls);
+      // A word space is the space's advance widened to half an "n" (as in
+      // plain text, space_extra), plus the spacing and a pixel of bearing:
+      // a 2 px space in 10 px caps was hardly wider than the gap between
+      // letters ("1GRUDNIA", "ZA1H").
+      if (blank)
+        sp_extra = sp_extra < 0 ? space_extra(f) : sp_extra;
+      pen = (inked ? ink_right + 1 : pen) + advance_of(f, cp, buf) + (blank ? sp_extra : 0) + (int) std::lround(ls);
       inked = false;
       continue;
     }

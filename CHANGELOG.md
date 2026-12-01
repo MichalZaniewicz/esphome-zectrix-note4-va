@@ -6,6 +6,13 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Fewer full refreshes (2026-12-01)
+Counted in Home Assistant: the page of the day flashed in full about 4 times an hour, close to 100 times a day at 6.6 s each.
+- **The grey frame is renewed every hour** under the ticking clock instead of every 30 minutes, and on the night clock every 3 hours.
+- **Data that can wait waits**: the weather, the day brief and "in 2 h" on the page of the day are drawn at once if the last full refresh is 15 minutes old, else with the next one at most 15 minutes later (`Note4UI::changed_lazy`). An alarm, a to-do, a timer, Wi-Fi or HA lost, and anything on the plan page still redraw at once; so does everything in the first 3 minutes after boot.
+- **"How soon" in fewer steps**: hours, then "in 30 min", then "soon" (was every quarter of an hour).
+- **Word spaces in letter-spaced caps** are as wide as in plain text (half an "n"): a 2 px space was hardly wider than the gap between letters, so "1 GRUDNIA" read "1GRUDNIA" and "ZA 1 H" read "ZA1H".
+
 ### Today's plan as a day view (2026-12-01)
 - **Day view.** The timed events are drawn as blocks as tall as they last, on hour lines, with a line at "now". The hours shown run from an hour before the first event to an hour after the last, at least four, so two events fill the page instead of sitting in its top quarter.
 - **Overlaps.** Overlapping events share the width, and a long title in a narrow block steps down a size.
