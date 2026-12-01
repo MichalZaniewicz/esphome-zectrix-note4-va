@@ -229,13 +229,21 @@ void QuietSkin::weather_(Display &d, const Model &m) {
   std::string hi = temp_str(m.fc_hi), lo = "/ " + temp_str(m.fc_lo);
   text(d, f_huge_, 10, 166, ink(), hi);
   int w = measure(f_huge_, hi);
-  text(d, f_italic_, 16 + w, 166, MUTED, lo);
   int sx = std::max(236, 16 + w + measure(f_italic_, lo) + 16);
+  // A wide pair ("-12° / -18°") leaves too narrow a column for the summary
+  // ("Bez desz..."): the low then moves up and heads the column instead.
+  const bool lo_on_top = 384 - sx < 120;
+  if (lo_on_top)
+    sx = std::max(236, 16 + w + 16);
+  else
+    text(d, f_italic_, 16 + w, 166, MUTED, lo);
   // Summary wraps (up to three lines, the column is narrow) rather than ending
   // in an ellipsis, block centred on the high's middle; the detail follows
   // under it for as long as it stays clear of the chart.
   auto sum = wrap_n(f_body_, m.fc_summary, 384 - sx, 3);
   int sy = 110 - 13 * ((int) sum.size() - 1);
+  if (lo_on_top)
+    text(d, f_italic_, sx, sy - 30, MUTED, lo);
   for (const auto &l : sum) {
     text(d, f_body_, sx, sy, ink(), l);
     sy += 26;

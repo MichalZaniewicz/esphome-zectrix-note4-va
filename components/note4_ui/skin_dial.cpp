@@ -379,7 +379,10 @@ void DialSkin::weather_(Display &d, const Model &m) {
     p.push_back(std::string(T.wind) + " " + m.fc_wind);
   if (!m.fc_humidity.empty())
     p.push_back(m.fc_humidity);
-  text(d, f_small_, 272, 284, MUTED, fit(f_small_, join_dot(p), 120));
+  std::string facts = join_dot(p);
+  if (measure(f_small_, facts) > 112 && p.size() > 1 && measure(f_small_, p[0]) <= 112)
+    facts = p[0];  // the wind alone rather than "Wind 28 km/h NW · ..."
+  text(d, f_small_, 272, 284, MUTED, fit(f_small_, facts, 120));
 }
 
 // ------------------------------------------------------------------ TIMER

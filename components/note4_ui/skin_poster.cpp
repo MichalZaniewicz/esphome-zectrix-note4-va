@@ -320,6 +320,9 @@ void PosterSkin::weather_(Display &d, const Model &m) {
   text(d, f_huge_, 8, 132, ink(), hi, Align::LEFT, paper(), -4);
   int w = measure(f_huge_, hi, -4);
   text(d, f_num_, 14 + w, 132, MUTED, temp_str(m.fc_lo));
+  // A wide pair ("-12° -18°") puts the low right above the summary; it then
+  // starts 6 px lower so the two do not touch.
+  const int dy = 14 + w + measure(f_num_, temp_str(m.fc_lo)) > 236 ? 6 : 0;
 
   float total = fc_rain_total(m);
   if (total >= 0.2f) {
@@ -339,11 +342,11 @@ void PosterSkin::weather_(Display &d, const Model &m) {
   // chart below shows the rain anyway) instead of both ending in an ellipsis.
   auto sum = wrap_n(f_bold_, m.fc_summary, 148, 2);
   if (sum.size() > 1) {
-    text(d, f_bold_, 236, 138, ink(), sum[0]);
-    text(d, f_bold_, 236, 154, ink(), sum[1]);
+    text(d, f_bold_, 236, 138 + dy, ink(), sum[0]);
+    text(d, f_bold_, 236, 154 + dy, ink(), sum[1]);
   } else {
-    text(d, f_bold_, 236, 142, ink(), sum.empty() ? std::string() : sum[0]);
-    text(d, f_small_, 236, 158, MUTED, fit_phrase(f_small_, m.fc_detail, 148));
+    text(d, f_bold_, 236, 142 + dy, ink(), sum.empty() ? std::string() : sum[0]);
+    text(d, f_small_, 236, 158 + dy, MUTED, fit_phrase(f_small_, m.fc_detail, 148));
   }
 
   float lo, hi_t;

@@ -6,6 +6,14 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Tomorrow's forecast with a wide temperature pair (2026-12-01)
+"-7°" ran into the wind and humidity in atlas; a pair like "-12° -18°" broke four skins. Checked on the device with "0° -7°" and "-12° -18°".
+- **atlas**: the right column keeps 12 px from the temperatures. What does not fit moves to the line under the summary, wind first, then humidity, then sunrise and sunset; a bare "95%" never stands alone.
+- **swiss**: the summary column starts after a low that reaches into it.
+- **poster**: the summary drops 6 px when the low hangs over it.
+- **quiet**: with no room beside the pair for the summary ("Bez desz…"), the low heads the summary column instead.
+- **dial**: the wind alone rather than "Wind 28 km/h NW · …".
+
 ### Light sleep while nothing listens (2026-12-01)
 With the wake word off on battery (battery saver, or quiet at night), the chip now sleeps between the main loop's ticks and the Wi-Fi beacons, and stays connected. Measured with ESP-IDF's power-management profiling: asleep 74-83 % of the time, against never before.
 - **Only off USB and with the wake word off** (`Note4UI::set_light_sleep`, decided in `listen_policy`). Plugging in USB turns it off again, so USB logging keeps working.
