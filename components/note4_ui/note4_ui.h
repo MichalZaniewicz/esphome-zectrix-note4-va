@@ -209,6 +209,14 @@ class Note4UI : public Component {
   void set_display(Display *d) { display_ = d; }
   // CPU frequency scaling: the CPU may drop to this many MHz when idle (0 = off).
   void set_cpu_min_mhz(int mhz) { cpu_min_mhz_ = mhz; }
+  // Automatic light sleep: between the ticks of the main loop and the Wi-Fi
+  // beacons the chip sleeps, and the connection stays up. Only while nothing
+  // listens (the microphone would stop with it) and nothing is plugged in
+  // (USB logging stops too); core.yaml listen_policy decides. Needs
+  // cpu_min_mhz. Audio and SPI hold power-management locks of their own, so a
+  // conversation started with the button runs awake.
+  void set_light_sleep(bool on);
+  bool light_sleep() const { return light_sleep_; }
   // Driver hook, set from YAML: performs the refresh the UI decided on.
   void set_refresh_handler(std::function<void(Refresh, const std::vector<Rect> &)> h) { refresh_ = std::move(h); }
 
@@ -270,6 +278,8 @@ class Note4UI : public Component {
   bool gray_enabled_{true};
   bool gray_live_{false};
   int cpu_min_mhz_{0};
+  bool light_sleep_{false};
+  void pm_apply_(bool light_sleep);
   uint32_t partials_since_full_{0};
   bool dirty_full_{false}, dirty_live_{false}, dirty_lazy_{false};
   uint32_t last_request_ms_{0};

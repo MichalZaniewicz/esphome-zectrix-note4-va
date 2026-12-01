@@ -6,6 +6,13 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Light sleep while nothing listens (2026-12-01)
+With the wake word off on battery (battery saver, or quiet at night), the chip now sleeps between the main loop's ticks and the Wi-Fi beacons, and stays connected. Measured with ESP-IDF's power-management profiling: asleep 74-83 % of the time, against never before.
+- **Only off USB and with the wake word off** (`Note4UI::set_light_sleep`, decided in `listen_policy`). Plugging in USB turns it off again, so USB logging keeps working.
+- **Every pin keeps its state in sleep.** ESP-IDF isolates them by default on the S3, which would release GPIO17 and switch the board off.
+- **Buttons and charger lines are polled** instead of interrupt-driven: an edge is not a wake-up source, and a press while the chip slept could be lost.
+- **Fewer messages to HA:** battery voltage every 5 min or on a jump instead of every 30 s; the battery percentage and the refresh-time diagnostics only when they change.
+
 ### Fewer full refreshes (2026-12-01)
 Counted in Home Assistant: the page of the day flashed in full about 4 times an hour, close to 100 times a day at 6.6 s each.
 - **The grey frame is renewed every hour** under the ticking clock instead of every 30 minutes, and on the night clock every 3 hours.
