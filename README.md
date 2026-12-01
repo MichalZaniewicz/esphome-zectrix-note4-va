@@ -239,6 +239,8 @@ otherwise ESPHome reuses the cached copy of the remote package.
 
 ## Documentation
 
+The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/wiki).
+
 | | |
 |---|---|
 | [Installation](docs/installation.md) | Backup, the thin config, first flash, updates, adding it to Home Assistant |

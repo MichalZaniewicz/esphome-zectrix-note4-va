@@ -9,7 +9,7 @@ every skin.
 
 ### Page of the day
 
-![The page of the day in the atlas skin](media/skin-atlas.png)
+<img src="media/skin-atlas.png" alt="The page of the day in the atlas skin" width="400">
 
 The resting screen. Depending on the skin it shows:
 
@@ -31,7 +31,7 @@ this page up from any other page, except during a conversation.
 
 ### Today's plan
 
-![Today's plan](media/screen-agenda.png)
+<img src="media/screen-agenda.png" alt="Today's plan" width="400">
 
 All-day items on top, then the timed events as a day view: blocks as tall as
 they last, on hour lines, with a line at "now". Overlapping events share the
@@ -39,7 +39,7 @@ width. On a day too busy for readable blocks, the page shows a list instead.
 
 ### Tomorrow's forecast
 
-![Tomorrow's forecast](media/screen-forecast.png)
+<img src="media/screen-forecast.png" alt="Tomorrow's forecast" width="400">
 
 High and low, the hourly temperature from 6:00 to 24:00, rain per hour and when
 it starts, wind, humidity, sunrise and sunset. Filled by the
@@ -47,7 +47,7 @@ it starts, wind, humidity, sunrise and sunset. Filled by the
 
 ### The house
 
-![The house page](media/screen-home.png)
+<img src="media/screen-home.png" alt="The house page" width="400">
 
 Up to eight cells, each with a pictogram, a label and a value. A cell that needs
 attention is inverted, and the header says "All fine" or names what needs
@@ -56,7 +56,7 @@ attention. This page only joins the UP/DOWN pages once the
 
 ### Timer
 
-![The timer screen](media/screen-timer.png)
+<img src="media/screen-timer.png" alt="The timer screen" width="400">
 
 Reachable with UP/DOWN while a voice timer runs, and shown by itself when a
 timer finishes. Ask the assistant for a timer ("set a timer for ten minutes"); the page
@@ -67,7 +67,7 @@ ringing** switch in Home Assistant. It stops by itself after 15 minutes.
 
 ### Night clock
 
-![The night clock](media/screen-night.png)
+<img src="media/screen-night.png" alt="The night clock" width="400">
 
 Between `night_start` and `night_end` (23:00 to 6:00 by default) a big quiet
 clock replaces the page of the day, with a line about tomorrow: the evening day
