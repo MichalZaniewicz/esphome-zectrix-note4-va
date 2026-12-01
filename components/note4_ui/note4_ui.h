@@ -223,15 +223,26 @@ class Note4UI : public Component {
   // Something in the model changed. `live` = only live regions changed
   // (partial); otherwise the current screen is redrawn with a full refresh.
   void changed(bool live);
+  // Data on the page of the day that is not urgent (the weather, "in 2 h",
+  // the day brief): drawn at once when the last full refresh is at least
+  // LAZY_GAP_MS old, otherwise with the next full refresh and at the latest
+  // LAZY_GAP_MS after the last one. Changes on HA's schedule then cost one
+  // flash together instead of one each. Urgent changes (an alarm, a to-do, a
+  // timer, Wi-Fi or HA lost) call changed(false).
+  void changed_lazy();
+  static constexpr uint32_t LAZY_GAP_MS = 15 * 60 * 1000;
+  static constexpr uint32_t LAZY_AFTER_BOOT_MS = 3 * 60 * 1000;
   void set_gray_enabled(bool on) { gray_enabled_ = on; }
   // Grey page of the day (pairs with zectrix_epd set_partial_after_gray): its
   // full refreshes are 16-grey although it has live regions; the clock keeps
   // ticking as partial refreshes on top, and every GRAY_LIVE_RENEW partials
-  // the grey frame is renewed (the driver's 1-bit ghosting guard stands down).
-  // The vendor driver forbids partial after grey; on the panel it is clean
-  // (checked by eye, 2026-11-30).
+  // (minutes) the grey frame is renewed (the driver's 1-bit ghosting guard
+  // stands down); on the night clock, nobody watching, only every
+  // GRAY_NIGHT_RENEW. The vendor driver forbids partial after grey; on the
+  // panel it is clean (checked by eye, 2026-11-30).
   void set_gray_live(bool on) { gray_live_ = on; }
-  static constexpr uint32_t GRAY_LIVE_RENEW = 30;
+  static constexpr uint32_t GRAY_LIVE_RENEW = 60;
+  static constexpr uint32_t GRAY_NIGHT_RENEW = 180;
   // On-screen language: "en" (default), "pl", "de", "nl", "fr", "es". False
   // (and the current one kept) for an unknown code. Call before the model is
   // filled (core.yaml on_boot).
@@ -260,8 +271,9 @@ class Note4UI : public Component {
   bool gray_live_{false};
   int cpu_min_mhz_{0};
   uint32_t partials_since_full_{0};
-  bool dirty_full_{false}, dirty_live_{false};
+  bool dirty_full_{false}, dirty_live_{false}, dirty_lazy_{false};
   uint32_t last_request_ms_{0};
+  uint32_t last_full_ms_{0};
 };
 
 }  // namespace note4_ui

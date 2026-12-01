@@ -495,12 +495,18 @@ api:
             if (m.now_level == lvl && m.now_title == title && m.now_body == body &&
                 m.now_detail == detail && m.now_icon == icon)
               return;
+            // A new day brief can wait for the next refresh; a to-do or an
+            // alarm, or one going away, cannot.
+            const bool brief = m.now_level == note4_ui::NowLevel::BRIEF && lvl == note4_ui::NowLevel::BRIEF;
             m.now_level = lvl;
             m.now_title = std::string(title);
             m.now_body = std::string(body);
             m.now_detail = std::string(detail);
             m.now_icon = std::string(icon);
-            if (id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed(false);
+            if (id(ui).screen() == note4_ui::Screen::IDLE) {
+              if (brief) id(ui).changed_lazy();
+              else id(ui).changed(false);
+            }
         # An alarm is worth interrupting the forecast or a finished answer for.
         - if:
             condition:
@@ -593,8 +599,10 @@ api:
             m.next_time = std::string(next_time);
             m.next_title = std::string(next_title);
             m.next_in = std::string(next_in);
-            if (id(ui).screen() == note4_ui::Screen::IDLE || id(ui).screen() == note4_ui::Screen::AGENDA)
-              id(ui).changed(false);
+            // On the page of the day "in 2 h" and a moved event can wait for
+            // the next refresh; on the plan page you are reading them.
+            if (id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed_lazy();
+            else if (id(ui).screen() == note4_ui::Screen::AGENDA) id(ui).changed(false);
 
     # Today's all-day items (birthdays, "quiz in Polish", a day off): the chips
     # on the plan page. The calendar blueprint sends them with set_events.
@@ -2693,7 +2701,8 @@ text_sensor:
 
   # Weather now: the condition, as the HA keyword (for the skin's icon) and as
   # words in the on-screen language (for the line under it). A full refresh, but only when the
-  # condition actually changed and the page of the day is up.
+  # condition actually changed and the page of the day is up, and lazily
+  # (Note4UI::changed_lazy): the weather can wait a few minutes for a refresh.
   - platform: homeassistant
     id: weather_condition
     entity_id: ${weather_entity}
@@ -2704,7 +2713,7 @@ text_sensor:
           if (x == m.condition_icon) return;
           m.condition_icon = x;
           m.condition = note4_ui::condition_text(*m.tr, x);
-          if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed(false);
+          if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed_lazy();
 
 # Performance instrumentation. All of it `disabled_by_default`, so by default it
 # costs nothing beyond a few bytes of RAM - enable the entities in HA only while
@@ -2734,7 +2743,7 @@ sensor:
           auto &m = id(ui).model();
           const bool moved = std::isnan(m.temp_now) || lroundf(m.temp_now) != lroundf(x);
           m.temp_now = x;
-          if (moved && id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed(false);
+          if (moved && id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed_lazy();
   - platform: homeassistant
     id: weather_high
     entity_id: ${weather_high_entity}
