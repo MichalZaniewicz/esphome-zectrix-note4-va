@@ -238,7 +238,12 @@ std::vector<Rect> Note4UI::live_(Screen s) const {
 void Note4UI::set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label) {
   if (this->page_fonts_ == nullptr)
     this->page_fonts_ = new PageFonts();  // NOLINT(cppcoreguidelines-owning-memory): lives as long as the UI
-  *this->page_fonts_ = PageFonts{clock, title, time, body, small, label};
+  *this->page_fonts_ = PageFonts{clock, title, time, body, small, label, nullptr};
+}
+
+void Note4UI::set_page_value_font(Font *value) {
+  if (this->page_fonts_ != nullptr)
+    this->page_fonts_->value = value;
 }
 
 void Note4UI::draw(Display &d) {

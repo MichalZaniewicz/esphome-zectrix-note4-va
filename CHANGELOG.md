@@ -6,6 +6,23 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Today's plan as a day view (2026-12-01)
+- **Day view.** The timed events are drawn as blocks as tall as they last, on hour lines, with a line at "now". The hours shown run from an hour before the first event to an hour after the last, at least four, so two events fill the page instead of sitting in its top quarter.
+- **Overlaps.** Overlapping events share the width, and a long title in a narrow block steps down a size.
+- **Busy days.** When a block would be too short to read, the page falls back to the list.
+- **The list's "now" line** now sits only between a finished event and the next. Above the first row it ran into the header's rule.
+
+### The house page, redesigned (2026-12-01)
+- **Layout:**
+  - Cells on hairlines instead of eight identical grey boxes.
+  - Each cell has a pictogram, a caps label and the value.
+  - Numbers are set large, with the decimals and unit smaller ("21,5°"), in a new digits-only font (`page_value`).
+- **Pictograms:** temperature, humidity, window and door (each shut or open), vacuum, power, leak, smoke, light, lock and plant.
+  - The house blueprint sends the right one per entity in a new action, `set_home_icons`.
+  - `set_home` is unchanged, so an older blueprint still works and its cells guess the pictogram from the value.
+- **Status line:** the header says "All fine", or "Alert! Kitchen window" (+N more).
+- **Alerts:** a cell that needs attention is inverted.
+
 ### Battery (2026-12-01)
 Measured on battery: about 4.2 %/h, a day on a charge, flat with no spikes.
 The always-on microphone and wake word inference are most of that.

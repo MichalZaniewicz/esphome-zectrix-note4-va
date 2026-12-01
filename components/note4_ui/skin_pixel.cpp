@@ -229,8 +229,11 @@ void PixelSkin::button_(Display &d, int x, int cy, char key, int r, const std::s
 void PixelSkin::idle_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   std::string right = m.battery >= 0 ? std::string(m.charging ? "BAT+ " : "BAT ") + std::to_string(m.battery) + "%" : "";
+  // Wi-Fi and Home Assistant only when one is missing: "ok" said nothing.
   if (!m.wifi)
     right = upper(T.no_wifi) + (right.empty() ? "" : "  " + right);
+  else if (!m.ha)
+    right = upper(T.without) + " HA" + (right.empty() ? "" : "  " + right);
   this->titlebar_(d, upper(m.room), right);
 
   text(d, f_xl_, 14, 80, ink(), hhmm(m.hour, m.minute));
@@ -274,20 +277,26 @@ void PixelSkin::idle_(Display &d, const Model &m) {
     }
     text(d, f_vt_, 278, 256, ink(), subst(T.of_total, mmss(m.timer_total)));
   } else {
-    // no timer: a status window, the battery as a health bar
-    this->win_(d, 266, 138, 120, 156, upper(T.status));
-    text(d, f_s_, 278, 170, ink(), fit(f_s_, upper(T.battery), 100));
-    int on = m.battery < 0 ? 0 : (m.battery + 5) / 10;
-    for (int i = 0; i < 10; i++) {
-      int x = 278 + i * 10;
-      if (i < on)
-        fill_rect(d, x, 178, 8, 12, ink());
-      else
-        checker(d, x, 178, 8, 12);
+    // No timer: tomorrow. The battery is already in the title bar, and Wi-Fi
+    // and HA are there when one is missing.
+    this->win_(d, 266, 138, 120, 156, upper(T.tomorrow));
+    if (std::isnan(m.fc_hi) && std::isnan(m.fc_lo)) {
+      text(d, f_vt_, 278, 180, ink(), "--");
+    } else {
+      const std::string hl = temp_str(m.fc_hi, false) + "/" + temp_str(m.fc_lo, false);
+      Font *tf = measure(f_m_, hl) <= 100 ? f_m_ : f_vt_;
+      text(d, tf, 278, 176, ink(), hl);
+      // Four lines under the temperatures: the summary first, then the detail
+      // only if it fits whole. A detail cut to "cały dzie…" said nothing.
+      auto l = wrap_n(f_vt_, lower(m.fc_summary), WIN_TEXT_W, 3);
+      if (!m.fc_detail.empty()) {
+        const auto det = wrap(f_vt_, lower(m.fc_detail), WIN_TEXT_W);
+        if (l.size() + det.size() <= 4)
+          l.insert(l.end(), det.begin(), det.end());
+      }
+      for (size_t i = 0; i < l.size(); i++)
+        text(d, f_vt_, 278, 204 + (int) i * 20, ink(), l[i]);
     }
-    text(d, f_vt_, 278, 214, ink(), m.battery >= 0 ? std::to_string(m.battery) + "%" + (m.charging ? " +" : "") : "--%");
-    text(d, f_vt_, 278, 242, ink(), m.wifi ? std::string("wifi: ok") : "wifi: " + std::string(T.missing));
-    text(d, f_vt_, 278, 266, ink(), m.ha ? std::string("HA: ok") : "HA: " + std::string(T.missing));
   }
 }
 

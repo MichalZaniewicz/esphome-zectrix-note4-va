@@ -373,6 +373,7 @@ esphome:
             id(ui).set_language("${language}");
             id(ui).set_page_fonts(id(page_clock), id(page_title), id(page_time), id(page_body), id(page_small),
                                   id(page_label));
+            id(ui).set_page_value_font(id(page_value));
             auto &m = id(ui).model();
             m.room = "${room}";
     # Apply the restored mic gain. The template number restores its value and
@@ -622,8 +623,11 @@ api:
             auto &m = id(ui).model();
             const size_t n = std::min(labels.size(), std::min(values.size(), alerts.size()));
             std::vector<note4_ui::Model::HomeRow> rows;
+            // Icons come in their own action (set_home_icons) and stay with
+            // their cell while only the values change.
             for (size_t i = 0; i < n; i++)
-              rows.push_back({std::string(labels[i]), std::string(values[i]), (bool) alerts[i]});
+              rows.push_back({std::string(labels[i]), std::string(values[i]), (bool) alerts[i],
+                              i < m.home.size() ? m.home[i].icon : std::string()});
             bool same = rows.size() == m.home.size();
             for (size_t i = 0; same && i < rows.size(); i++)
               same = rows[i].label == m.home[i].label && rows[i].value == m.home[i].value &&
@@ -631,6 +635,24 @@ api:
             if (same) return;
             m.home = rows;
             if (id(ui).screen() == note4_ui::Screen::HOME) id(ui).changed(false);
+
+    # The house page's pictograms, one per cell in set_home's order (temp,
+    # humidity, window, window_open, door, door_open, vacuum, power, leak,
+    # smoke, light, lock, plant, or empty). A separate action so set_home keeps
+    # its fields: an older blueprint still works, and its cells guess the icon
+    # from the value.
+    - action: set_home_icons
+      variables:
+        icons: string[]
+      then:
+        - lambda: |-
+            auto &m = id(ui).model();
+            bool changed = false;
+            for (size_t i = 0; i < m.home.size(); i++) {
+              const std::string ic = i < icons.size() ? std::string(icons[i]) : std::string();
+              if (m.home[i].icon != ic) { m.home[i].icon = ic; changed = true; }
+            }
+            if (changed && id(ui).screen() == note4_ui::Screen::HOME) id(ui).changed(false);
 
     # idle / agenda / weather / home / night / timer. For an automation, or for
     # Assist via a script exposed to it.
@@ -746,6 +768,12 @@ font:
     size: 11
     bpp: 1
     glyphsets: [GF_Latin_Core]
+  # The house page's numbers: the whole part large, decimals and unit in page_title.
+  - id: page_value
+    file: "gfonts://Inter Tight@600"
+    size: 34
+    bpp: 4
+    glyphs: ["0123456789-+"]
 
 display:
   - platform: zectrix_epd

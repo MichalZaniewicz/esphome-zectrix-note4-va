@@ -21,6 +21,7 @@ struct PageFonts {
   Font *body{nullptr};   // agenda titles, chips (hinted, 1-bit)
   Font *small{nullptr};  // secondary text (hinted, 1-bit)
   Font *label{nullptr};  // caps labels (hinted, 1-bit)
+  Font *value{nullptr};  // house values: digits only, larger than title
 };
 
 bool page_screen(Screen s);  // AGENDA, HOME, NIGHT

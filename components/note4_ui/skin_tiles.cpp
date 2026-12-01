@@ -382,13 +382,15 @@ void TilesSkin::weather_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   const Color top = tone(54);
   fill_round(d, 10, 10, 380, 114, 20, top);
+  // Inside the tile with a margin: at 46 the sun stood out over its top edge.
+  const float s = 36, cx = 64, cy = 68;
   if (fc_has_rain(m)) {
-    cloud(d, 62, 56, 46, 248, 196, false);
-    for (int x : {44, 58, 72, 86})
-      thick_line(d, x, 84, x - 4, 96, 2.5f, WH, true);
+    cloud(d, cx, cy, s, 248, 196, false);
+    for (int x : {50, 61, 72, 83})
+      thick_line(d, x, 90, x - 4, 101, 2.5f, WH, true);
   } else {
-    sun(d, 62 + 0.944f * 46, 56 - 0.667f * 46, 0.36f * 46, 252, 215, false);
-    cloud(d, 62, 56, 46, 248, 196, false);
+    sun(d, cx + 0.944f * s, cy - 0.667f * s, 0.36f * s, 252, 215, false);
+    cloud(d, cx, cy, s, 248, 196, false);
   }
   std::string hi = deg(m.fc_hi);
   text(d, f_.fc_hi, 118, 84, WH, hi, Align::LEFT, top, -3);

@@ -306,6 +306,7 @@ static Strings make_en() {
   s.forecast = "Forecast";
   s.summary_label = "Info";
   s.attention = "Alert!";
+  s.home_ok = "All fine";
   s.buttons = "Buttons";
   s.wake_word = "Wake word";
   s.room = "Room";
@@ -428,6 +429,7 @@ static Strings make_pl() {
   s.forecast = "Prognoza";
   s.summary_label = "Opis";
   s.attention = "Uwaga!";
+  s.home_ok = "Wszystko w porządku";
   s.buttons = "Przyciski";
   s.wake_word = "Słowo";
   s.room = "Pokój";
@@ -551,6 +553,7 @@ static Strings make_de() {
   s.forecast = "Vorhersage";
   s.summary_label = "Info";
   s.attention = "Achtung!";
+  s.home_ok = "Alles in Ordnung";
   s.buttons = "Tasten";
   s.wake_word = "Weckwort";
   s.room = "Raum";
@@ -673,6 +676,7 @@ static Strings make_nl() {
   s.forecast = "Verwachting";
   s.summary_label = "Info";
   s.attention = "Let op!";
+  s.home_ok = "Alles in orde";
   s.buttons = "Knoppen";
   s.wake_word = "Wekwoord";
   s.room = "Kamer";
@@ -796,6 +800,7 @@ static Strings make_fr() {
   s.forecast = "Prévisions";
   s.summary_label = "Info";
   s.attention = "Attention !";
+  s.home_ok = "Tout va bien";
   s.buttons = "Boutons";
   s.wake_word = "Mot d'éveil";
   s.room = "Pièce";
@@ -919,6 +924,7 @@ static Strings make_es() {
   s.forecast = "Previsión";
   s.summary_label = "Info";
   s.attention = "¡Atención!";
+  s.home_ok = "Todo en orden";
   s.buttons = "Botones";
   s.wake_word = "Palabra clave";
   s.room = "Habitación";

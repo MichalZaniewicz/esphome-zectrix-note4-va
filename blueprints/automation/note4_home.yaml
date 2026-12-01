@@ -152,7 +152,23 @@ variables:
         {%- set value = st.replace('_', ' ') -%}
         {%- set alert = st in ['error', 'problem'] -%}
       {%- endif -%}
-      {%- set ns.l = ns.l + [{'label': label, 'value': value, 'alert': alert}] -%}
+      {#- The cell's pictogram, from what the entity is. -#}
+      {%- set dom = e.split('.')[0] -%}
+      {%- set unit = state_attr(e, 'unit_of_measurement') or '' -%}
+      {%- if dc == 'temperature' or unit in ['°C', '°F'] or dom == 'climate' -%}{%- set icon = 'temp' -%}
+      {%- elif dc == 'humidity' -%}{%- set icon = 'humidity' -%}
+      {%- elif dc in ['window', 'opening'] -%}{%- set icon = 'window_open' if st == 'on' else 'window' -%}
+      {%- elif dc in ['door', 'garage_door'] -%}{%- set icon = 'door_open' if st == 'on' else 'door' -%}
+      {%- elif dc == 'moisture' -%}{%- set icon = 'leak' -%}
+      {%- elif dc in ['smoke', 'gas', 'carbon_monoxide', 'safety', 'problem'] -%}{%- set icon = 'smoke' -%}
+      {%- elif dc in ['power', 'energy', 'current', 'voltage'] -%}{%- set icon = 'power' -%}
+      {%- elif dom == 'vacuum' -%}{%- set icon = 'vacuum' -%}
+      {%- elif dom == 'light' -%}{%- set icon = 'light' -%}
+      {%- elif dom == 'lock' -%}{%- set icon = 'lock' -%}
+      {%- elif dom == 'plant' -%}{%- set icon = 'plant' -%}
+      {%- else -%}{%- set icon = '' -%}
+      {%- endif -%}
+      {%- set ns.l = ns.l + [{'label': label, 'value': value, 'alert': alert, 'icon': icon}] -%}
     {%- endfor -%}
     {{ ns.l }}
 
@@ -162,3 +178,9 @@ actions:
       labels: "{{ rows | map(attribute='label') | list }}"
       values: "{{ rows | map(attribute='value') | list }}"
       alerts: "{{ rows | map(attribute='alert') | list }}"
+  # Pictograms in an action of their own: firmware older than it simply has
+  # no such action, and the cells still work.
+  - action: "esphome.{{ device_name }}_set_home_icons"
+    continue_on_error: true
+    data:
+      icons: "{{ rows | map(attribute='icon') | list }}"
