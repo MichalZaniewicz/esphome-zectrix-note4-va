@@ -63,6 +63,91 @@ void header(Display &d, const PageFonts &f, const std::string &title, const std:
 // ---------------------------------------------------------------------------
 // AGENDA: all-day items as chips, then the timed events as rows. Past rows are
 // grey, the running one has a black bar, a thin line marks "now".
+// The timed events as a day view: hours down the left, each event a block as
+// tall as it lasts, a line at "now". The hours shown run from an hour before
+// the first event to an hour after the last (later, if the day is over and now
+// is past them), at least four, so two events fill the page instead of sitting
+// in its top quarter; a morning with nothing until three is not drawn.
+// Overlapping events share the width. False (draw a list instead) when a
+// block would be too short to read.
+static bool agenda_timeline(Display &d, const Model &m, const PageFonts &f, int top, float now) {
+  const auto &ev = m.events;
+  float h0 = 24, h1 = 0;
+  for (const auto &e : ev) {
+    h0 = std::min(h0, e.start_h);
+    h1 = std::max(h1, e.end_h);
+  }
+  h0 = std::max(0.0f, std::floor(h0) - 1);
+  h1 = std::min(24.0f, std::ceil(std::max(h1, now)) + (now > h1 ? 0 : 1));
+  if (h1 - h0 < 4)
+    h1 = h0 + 4;
+  const int y0 = top + 8, y1 = 292;
+  const float pph = (y1 - y0) / (h1 - h0);  // pixels per hour
+  auto ypos = [&](float h) { return y0 + (int) std::lround((h - h0) * pph); };
+  const int MIN_H = 24;
+  // Columns: an event that overlaps the one before goes beside it.
+  std::vector<int> col(ev.size(), 0);
+  for (size_t i = 1; i < ev.size(); i++)
+    if (ev[i].start_h < ev[i - 1].end_h)
+      col[i] = col[i - 1] == 0 ? 1 : 0;
+  // Readable? Every block tall enough, or at least not running into the next
+  // block in its column once it is made tall enough.
+  for (size_t i = 0; i < ev.size(); i++) {
+    const int h = std::max(MIN_H, ypos(ev[i].end_h) - ypos(ev[i].start_h));
+    for (size_t j = i + 1; j < ev.size(); j++)
+      if (col[j] == col[i] && ypos(ev[j].start_h) < ypos(ev[i].start_h) + h)
+        return false;
+  }
+
+  // Hours: a hairline and its label; every other one when they crowd.
+  const int step = pph < 18 ? 2 : 1;
+  for (int hh = (int) h0; hh <= (int) h1; hh += step) {
+    const int yy = ypos(hh);
+    if (yy > y1)
+      break;
+    dotted_hline(d, 56, 384, yy, ink(190), 1, 3);
+    char b[8];
+    snprintf(b, sizeof(b), "%d:00", hh % 24);
+    text(d, f.small, 48, yy + 4, MUTED, b, Align::RIGHT);
+  }
+
+  for (size_t i = 0; i < ev.size(); i++) {
+    const auto &e = ev[i];
+    const bool past = e.end_h <= now;
+    const bool running = e.start_h <= now && now < e.end_h;
+    const bool split = (i > 0 && col[i] != col[i - 1] && e.start_h < ev[i - 1].end_h) ||
+                       (i + 1 < ev.size() && ev[i + 1].start_h < e.end_h);
+    const int x = split && col[i] == 1 ? 222 : 58, w = split ? 162 : 326;
+    const int by = ypos(e.start_h) + 1, bh = std::max(MIN_H, ypos(e.end_h) - ypos(e.start_h) - 2);
+    const Color bg = running ? K : (past ? CELL : CHIP), fg = running ? WH : (past ? PAST : K);
+    fill_round(d, x, by, w, bh, 6, bg);
+    if (!running)
+      fill_rect(d, x, by + 3, 3, bh - 6, past ? PAST : K);  // the accent edge
+    const std::string span = hm(e.start_h) + "–" + hm(e.end_h);
+    // A long title in a narrow block steps down to the small size first.
+    Font *tf = measure(f.body, e.title) <= w - 22 ? f.body : f.small;
+    if (bh >= 42) {
+      text(d, tf, x + 12, by + 21, fg, fit(tf, e.title, w - 22), Align::LEFT, bg);
+      text(d, f.small, x + 12, by + 38, fg, fit(f.small, span, w - 22), Align::LEFT, bg);
+    } else {
+      const int sw = split ? 0 : measure(f.small, span) + 10;
+      const int ty = by + bh / 2 + 6;
+      Font *lf = measure(f.body, e.title) <= w - 22 - sw ? f.body : f.small;
+      text(d, lf, x + 12, ty, fg, fit(lf, e.title, w - 22 - sw), Align::LEFT, bg);
+      if (sw)
+        text(d, f.small, x + w - 10, ty - 1, fg, span, Align::RIGHT, bg);
+    }
+  }
+
+  // Now: a line across, a dot at the hours.
+  if (now >= h0 && now <= h1) {
+    const int yn = ypos(now);
+    hline(d, 54, 384, yn, K, 2);
+    fill_circle(d, 54, yn + 0.5f, 4, K);
+  }
+  return true;
+}
+
 void agenda(Display &d, const Model &m, const PageFonts &f) {
   const Strings &T = *m.tr;
   header(d, f, T.plan_title, cap_first(m.weekday) + ", " + m.date, m.date);
@@ -110,6 +195,8 @@ void agenda(Display &d, const Model &m, const PageFonts &f) {
   }
 
   const float now = m.hour + m.minute / 60.0f;
+  if (agenda_timeline(d, m, f, y, now))
+    return;
   const int row_h = 30;
   const int max_rows = std::max(1, (292 - y) / row_h);
   // Start where it matters: drop finished events when they do not all fit.
@@ -123,7 +210,9 @@ void agenda(Display &d, const Model &m, const PageFonts &f) {
     const bool past = e.end_h <= now;
     const bool running = e.start_h <= now && now < e.end_h;
     const int ry = y + (int) (i - first) * row_h;
-    if (!now_drawn && !past && !running && e.start_h > now) {
+    // Between the last finished event and the next only: above the first row
+    // it ran into the header's rule.
+    if (!now_drawn && i > first && m.events[i - 1].end_h <= now && !running && e.start_h > now) {
       // "now" sits between the last finished and the next event
       fill_circle(d, 18, ry - 3, 3, K);
       hline(d, 18, 384, ry - 3, K);
