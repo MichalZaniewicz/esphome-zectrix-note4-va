@@ -250,7 +250,12 @@ void SwissSkin::weather_(Display &d, const Model &m) {
   status_(d, m, hhmm(m.hour, m.minute) + " · " + T.weather);
   std::string hi = deg(m.fc_hi);
   text(d, f_.fc_hi, 8, 118, K, hi, Align::LEFT, paper(), -4);
-  text(d, f_.fc_lo, 14 + measure(f_.fc_hi, hi, -4), 118, MUTED, deg(m.fc_lo));
+  const std::string lo_txt = deg(m.fc_lo);
+  const int lo_x = 14 + measure(f_.fc_hi, hi, -4);
+  text(d, f_.fc_lo, lo_x, 118, MUTED, lo_txt);
+  // The summary and detail sit beside the low; a wide pair ("-12° -18°")
+  // reaches past 236, and the column then starts 10 px after it.
+  const int cx = std::max(236, lo_x + measure(f_.fc_lo, lo_txt) + 10), cw = 384 - cx;
   text(d, f_.h26, 236, 54, K, fit(f_.h26, T.tomorrow, 148, -0.5f), Align::LEFT, paper(), -0.5f);
   // "Monday, 30 November" rarely fits 148 px in Polish or German: the date
   // alone then, "Tomorrow" above already says which day.
@@ -260,13 +265,13 @@ void SwissSkin::weather_(Display &d, const Model &m) {
   text(d, f_.i12s, 236, 72, MUTED, fit(f_.i12s, when, 148));
   // The summary takes two lines when it needs them, the detail fills the
   // rest. The wind has its own place in the row at the bottom.
-  auto sum = wrap_lines(f_.i14b, m.fc_summary, 148, 2);
+  auto sum = wrap_lines(f_.i14b, m.fc_summary, cw, 2);
   int sy = sum.size() > 1 ? 92 : 100;
   for (const auto &l : sum) {
-    text(d, f_.i14b, 236, sy, K, l);
+    text(d, f_.i14b, cx, sy, K, l);
     sy += 16;
   }
-  text(d, f_.i12s, 236, sy + 2, MUTED, fit_phrase(f_.i12s, m.fc_detail, 148));
+  text(d, f_.i12s, cx, sy + 2, MUTED, fit_phrase(f_.i12s, m.fc_detail, cw));
   hline(d, 16, 384, 134, K);
 
   // hourly bars: temperature up, rain down

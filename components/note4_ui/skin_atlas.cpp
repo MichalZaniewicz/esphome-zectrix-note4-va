@@ -229,22 +229,55 @@ void AtlasSkin::weather_(Display &d, const Model &m) {
   weather_icon(d, m.condition_icon.empty() ? "cloudy" : m.condition_icon, 60, 76, 28, grey_icon());
   if (fc_has_rain(m) && m.condition_icon.empty())
     weather_icon(d, "rainy", 60, 76, 28, grey_icon());
-  const std::string hi = deg(m.fc_hi);
+  const std::string hi = deg(m.fc_hi), lo_txt = deg(m.fc_lo);
+  const int hero_right = 112 + measure(f_.hero, hi, -3);
   text(d, f_.hero, 112, 106, K, hi, Align::LEFT, paper(), -3);
-  text(d, f_.temp, 118 + measure(f_.hero, hi, -3), 106, MUTED, deg(m.fc_lo));
+  text(d, f_.temp, hero_right + 6, 106, MUTED, lo_txt);
+  // The right column stops 12 px short of the temperatures: its label beside
+  // the high, the times and the facts beside the low ("-7°" ran into the
+  // wind). What does not fit there moves to the line under the summary.
+  const int gap = 12, lo_right = hero_right + 6 + measure(f_.temp, lo_txt);
+  std::vector<std::string> moved;
+  std::string sun_moved;  // last: the wind matters more than the sun
+  const std::string sun_label = upper(T.sunrise) + " · " + upper(T.sunset);
   if (!sun.empty()) {
-    text(d, f_.label, 384, 54, MUTED, upper(T.sunrise) + " · " + upper(T.sunset), Align::RIGHT, paper(), 1.2f);
-    text(d, f_.body, 384, 74, K, sun, Align::RIGHT);
+    if (384 - measure(f_.label, sun_label, 1.2f) >= hero_right + gap && 384 - measure(f_.body, sun) >= lo_right + gap) {
+      text(d, f_.label, 384, 54, MUTED, sun_label, Align::RIGHT, paper(), 1.2f);
+      text(d, f_.body, 384, 74, K, sun, Align::RIGHT);
+    } else {
+      sun_moved = lower(T.sunrise) + " " + m.fc_sunrise + ", " + lower(T.sunset) + " " + m.fc_sunset;
+    }
   }
-  std::string facts;
-  if (!m.fc_wind.empty())
-    facts = cap_first(lower(T.wind)) + " " + m.fc_wind;
-  if (!m.fc_humidity.empty())
-    facts += (facts.empty() ? "" : " · ") + m.fc_humidity;
-  text(d, f_.small, 384, 96, MUTED, fit(f_.small, facts, 150), Align::RIGHT);
+  // Wind with humidity, else the wind alone; humidity never stands there
+  // without the wind, a bare "95%" says nothing.
+  const std::string wind = m.fc_wind.empty() ? "" : cap_first(lower(T.wind)) + " " + m.fc_wind;
+  const std::string hum = m.fc_humidity.empty() ? "" : lower(T.humidity) + " " + m.fc_humidity;
+  const int room = 384 - lo_right - gap;
+  if (!wind.empty() && !hum.empty() && measure(f_.small, wind + " · " + m.fc_humidity) <= room) {
+    text(d, f_.small, 384, 96, MUTED, wind + " · " + m.fc_humidity, Align::RIGHT);
+  } else if (!wind.empty() && measure(f_.small, wind) <= room) {
+    text(d, f_.small, 384, 96, MUTED, wind, Align::RIGHT);
+    if (!hum.empty())
+      moved.push_back(hum);
+  } else {
+    if (!wind.empty())
+      moved.push_back(lower_first(wind));
+    if (!hum.empty())
+      moved.push_back(hum);
+  }
 
   text(d, f_.title, 16, 140, K, fit_phrase(f_.title, m.fc_summary, 368));
-  text(d, f_.small, 16, 160, MUTED, fit_phrase(f_.small, m.fc_detail, 368));
+  // The detail, then the moved facts in order while they fit.
+  if (!sun_moved.empty())
+    moved.push_back(sun_moved);
+  std::string detail = m.fc_detail;
+  for (const auto &f : moved) {
+    const std::string next = detail.empty() ? cap_first(f) : detail + " · " + f;
+    if (measure(f_.small, next) > 368)
+      break;
+    detail = next;
+  }
+  text(d, f_.small, 16, 160, MUTED, fit_phrase(f_.small, detail, 368));
 
   // Chart, hours 6..24.
   const int cx0 = 16, cx1 = 384, top = 182, base = 262;
