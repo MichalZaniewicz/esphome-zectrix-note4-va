@@ -288,6 +288,13 @@ std::string brief_text(const Model &m) {
   return s;
 }
 
+bool brief_about_tomorrow(const Model &m) {
+  const Strings &T = *m.tr;
+  return lower(brief_text(m)).rfind(lower(T.tomorrow), 0) == 0;
+}
+
+std::string brief_label(const Model &m) { return brief_about_tomorrow(m) ? m.tr->tomorrow : m.tr->today; }
+
 std::string now_kind(const Strings &T, const std::string &icon) { return T.now_kind[now_icon_index(icon)]; }
 
 std::string countdown(const Model &m) {

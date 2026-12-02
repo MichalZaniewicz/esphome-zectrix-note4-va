@@ -174,7 +174,7 @@ void AtlasSkin::now_band_(Display &d, const Model &m, int y) {
   const Color bg = alarm ? K : (brief ? BAND : BAND_TODO);
   const Color fg = alarm ? WH : K;
   fill_round(d, 12, y, 376, h, 12, bg);
-  std::string label = alarm ? upper(T.alarm) : brief ? upper(T.today) : upper(T.now) + " · " + upper(now_kind(T, m.now_icon));
+  std::string label = alarm ? upper(T.alarm) : brief ? upper(brief_label(m)) : upper(T.now) + " · " + upper(now_kind(T, m.now_icon));
   text(d, f_.label, 26, y + 18, alarm ? WH : MUTED, fit(f_.label, label, 348, 1.2f), Align::LEFT, bg, 1.2f);
   if (brief) {
     auto lines = wrap_phrase(f_.body, brief_text(m), 348, 2);

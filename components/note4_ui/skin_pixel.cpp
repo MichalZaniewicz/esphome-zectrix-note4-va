@@ -318,7 +318,7 @@ void PixelSkin::now_win_(Display &d, const Model &m) {
     return;
   }
   if (m.now_level == NowLevel::BRIEF) {
-    this->win_(d, x, y, w, h, upper(T.today));
+    this->win_(d, x, y, w, h, upper(uu::brief_label(m)));
     auto l = wrap_n(f_vt_, brief_text(m), WIN_TEXT_W, 6);
     for (size_t i = 0; i < l.size(); i++)
       text(d, f_vt_, x + WIN_PAD, y + 30 + (int) i * 21, ink(), l[i]);

@@ -117,7 +117,7 @@ void QuietSkin::now_col_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
   const int x = 140, w = 116;
   if (m.now_level == NowLevel::BRIEF) {
-    text(d, f_tiny_, x, 220, MUTED, T.today);
+    text(d, f_tiny_, x, 220, MUTED, uu::brief_label(m));
     auto l = wrap_n(f_small_, brief_text(m), w, 4);
     for (size_t i = 0; i < l.size(); i++)
       text(d, f_small_, x, 238 + (int) i * 16, ink(), l[i]);

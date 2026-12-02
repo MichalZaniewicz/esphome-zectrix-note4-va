@@ -404,8 +404,7 @@ void night(Display &d, const Model &m, const PageFonts &f) {
   // does not is still the morning's, about today, and has no place here.
   std::vector<std::string> lines;
   bool label = false;
-  if (!m.now_body.empty() && m.now_level == NowLevel::BRIEF &&
-      lower(m.now_body).rfind(lower(T.tomorrow), 0) == 0) {
+  if (!m.now_body.empty() && m.now_level == NowLevel::BRIEF && brief_about_tomorrow(m)) {
     lines = wrap_phrase(f.body, m.now_body, 340, 2);
   } else if (!std::isnan(m.fc_hi)) {
     lines = {deg(m.fc_hi) + " / " + deg(m.fc_lo) + (m.fc_summary.empty() ? "" : "  ·  " + fit_phrase(f.body, m.fc_summary, 220))};

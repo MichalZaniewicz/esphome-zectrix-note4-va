@@ -14,6 +14,7 @@ A **Sleep at night** switch (off by default): on battery, through the night hour
 - **The night page** shows "Asleep until 6:00" instead of a clock that would stop; six languages.
 - **The alarm in the RTC's own time (UTC)**, set right before sleeping and cleared at boot, because ESPHome's `pcf8563` component writes back every register from its copy on each time sync.
 - **Night page fixes**: the forecast and the evening brief now redraw it when they arrive after it (the "TOMORROW" label stood over nothing). A brief that does not start with "Tomorrow" is the morning's, about today, and is no longer shown there: the forecast is, under the label.
+- **The brief's label on the page of the day** says "Tomorrow" for the evening brief (atlas, swiss, tiles, pixel, quiet): "TODAY" stood over "Tomorrow a chemistry quiz…". Shared as `uu::brief_label`.
 
 ### README and docs from the real device (2026-12-01)
 - **README rewritten** for a device that runs: work in progress instead of concept, nine skins, four blueprints, the plan, house and night pages, the battery saver.
