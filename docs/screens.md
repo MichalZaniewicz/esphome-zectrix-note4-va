@@ -75,6 +75,10 @@ brief, or else tomorrow's high, low and rain. Turn it off with the **Night
 page** switch. It only ever replaces the page of the day; a conversation, the
 forecast or a timer is never taken over.
 
+With **Sleep at night** on, the device on battery goes to deep sleep through
+these hours. The page then shows "Asleep until 6:00" instead of the clock, which
+would stop the minute it fell asleep. See [Battery and power](power.md#deep-sleep-at-night).
+
 Today's plan, the house and the night clock are shared pages: every skin shows
 them in the same neutral design.
 
@@ -186,6 +190,7 @@ pipeline and the wake word.
 |---|---|---|---|
 | **Battery saver** | switch | off | No wake word while on battery. See [Battery and power](power.md). |
 | **Quiet at night** | switch | off | No wake word during the night hours. |
+| **Sleep at night** | switch | off | Deep sleep on battery during the night hours, until `night_end`. See [Battery and power](power.md#deep-sleep-at-night). |
 | **Mute** | switch | off | Mutes the microphone, so nothing is heard and OK does not start a conversation. |
 | **Wake sound** | switch | on | A short beep when the wake word is heard. |
 | **Boot sound** | switch | on | A chime when the device is first ready after a boot (not between 22:00 and 7:00). |

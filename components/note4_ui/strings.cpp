@@ -288,6 +288,7 @@ static Strings make_en() {
   s.today = "Today";
   s.day = "Day";
   s.tomorrow = "Tomorrow";
+  s.asleep_until = "Asleep until";
   s.weather = "Weather";
   s.timer = "Timer";
   s.question = "Question";
@@ -411,6 +412,7 @@ static Strings make_pl() {
   s.today = "Dziś";
   s.day = "Dzień";
   s.tomorrow = "Jutro";
+  s.asleep_until = "Śpię do";
   s.weather = "Pogoda";
   s.timer = "Timer";
   s.question = "Pytanie";
@@ -535,6 +537,7 @@ static Strings make_de() {
   s.today = "Heute";
   s.day = "Tag";
   s.tomorrow = "Morgen";
+  s.asleep_until = "Schläft bis";
   s.weather = "Wetter";
   s.timer = "Timer";
   s.question = "Frage";
@@ -658,6 +661,7 @@ static Strings make_nl() {
   s.today = "Vandaag";
   s.day = "Dag";
   s.tomorrow = "Morgen";
+  s.asleep_until = "Slaapt tot";
   s.weather = "Weer";
   s.timer = "Timer";
   s.question = "Vraag";
@@ -782,6 +786,7 @@ static Strings make_fr() {
   s.today = "Aujourd'hui";
   s.day = "Jour";
   s.tomorrow = "Demain";
+  s.asleep_until = "En veille jusqu’à";
   s.weather = "Météo";
   s.timer = "Minuteur";
   s.question = "Question";
@@ -906,6 +911,7 @@ static Strings make_es() {
   s.today = "Hoy";
   s.day = "Día";
   s.tomorrow = "Mañana";
+  s.asleep_until = "Dormido hasta";
   s.weather = "Tiempo";
   s.timer = "Temporizador";
   s.question = "Pregunta";

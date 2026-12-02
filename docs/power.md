@@ -65,6 +65,36 @@ Details, from `Note4UI::set_light_sleep` and `listen_policy` in
   16 ms anyway.
 - The **Mute** switch on its own does not allow light sleep.
 
+## Deep sleep at night
+
+With the **Sleep at night** switch on (off by default), the device sleeps
+through the night hours (`night_start` to `night_end`, 23:00 to 6:00 by
+default) instead of idling. The chip is off but for its clock domain, and the
+e-paper keeps the night page without power. The page says "Asleep until 6:00"
+in place of the clock, with tomorrow's brief or forecast under it.
+
+What wakes it:
+
+| What | Then |
+|---|---|
+| The RTC alarm at `night_end` | A normal morning boot, without the chime. |
+| OK or DOWN | Awake for two minutes (any button keeps it up), then asleep again until morning. |
+| USB plugged in | Awake, and it stays awake while on USB. |
+| A backup timer, 10 minutes after the alarm | Only should the alarm fail. |
+
+It goes to sleep only when nothing is going on: on battery, no conversation,
+timer or playback, the page of the day or the night clock on screen, no button
+for two minutes and three since a boot. The firmware checks every 30 seconds.
+
+While it sleeps, nothing is heard (no wake word, no OK conversation until it
+wakes), Home Assistant shows the device unavailable, and the blueprints' data
+waits for the morning; the device asks for it again when it is back. The
+evening brief (19:00 in the "Now" card blueprint) comes before the night, so it
+is on the sleeping page.
+
+The night is taken from ESPHome's local time; on the two nights a year the
+clocks change, the device wakes an hour early or late.
+
 ## CPU frequency
 
 The CPU scales its clock: 240 MHz while the wake word, audio or a refresh needs

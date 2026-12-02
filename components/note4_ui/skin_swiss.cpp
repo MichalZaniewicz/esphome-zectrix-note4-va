@@ -155,7 +155,7 @@ void SwissSkin::idle_(Display &d, const Model &m) {
 
   // now
   if (m.now_level == NowLevel::BRIEF) {
-    text(d, f_.i9b, 142, LAB, K, upper(T.today), Align::LEFT, paper(), 1.2f);
+    text(d, f_.i9b, 142, LAB, K, upper(brief_label(m)), Align::LEFT, paper(), 1.2f);
     auto lines = wrap_lines(f_.i13s, brief_text(m), 108, 5);
     for (size_t i = 0; i < lines.size(); i++)
       text(d, f_.i13s, 142, 211 + (int) i * 17, K, lines[i]);

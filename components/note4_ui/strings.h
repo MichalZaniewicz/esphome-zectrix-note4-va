@@ -106,6 +106,7 @@ struct Strings {
   const char *of_total = "";    // "of {}"   (timer total)
   const char *ends_at = "";     // "ends {}" (timer end time)
   const char *until = "";       // "until {}"
+  const char *asleep_until = "";  // night page while the device sleeps: "Asleep until" (the wake time under it)
   const char *wake_word_is = "";  // "Wake word: {}"
   const char *error_fmt = "";   // "Something went wrong ({})."
 

@@ -275,7 +275,7 @@ void TilesSkin::now_tile_(Display &d, const Model &m) {
   const Color tt = tone(226);
   if (m.now_level == NowLevel::BRIEF) {
     fill_round(d, x, y, w, h, 18, tt);
-    text(d, f_.m11, x + 12, y + 22, K, T.today, Align::LEFT, tt);
+    text(d, f_.m11, x + 12, y + 22, K, brief_label(m), Align::LEFT, tt);
     auto lines = wrap_lines(f_.m12m, brief_text(m), 98, 5);
     for (size_t i = 0; i < lines.size(); i++)
       text(d, f_.m12m, x + 12, y + 44 + (int) i * 16, K, lines[i], Align::LEFT, tt);

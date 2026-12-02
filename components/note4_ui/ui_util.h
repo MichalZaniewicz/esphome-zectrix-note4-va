@@ -63,6 +63,10 @@ float fc_rain_max(const Model &m);
 float fc_rain_sum(const Model &m);
 bool fc_has_rain(const Model &m);
 std::string brief_text(const Model &m);       // NowLevel::BRIEF sentence: now_body, else now_title
+// The evening brief is about tomorrow: Home Assistant starts it with the word
+// for tomorrow. Its label then says "Tomorrow", the morning's "Today".
+bool brief_about_tomorrow(const Model &m);
+std::string brief_label(const Model &m);
 std::string now_kind(const Strings &T, const std::string &icon);  // "window" -> "Window", "wind" -> "Warning", ...
 // "T-02:18" style countdown to next_time, or "" when it cannot be computed.
 std::string countdown(const Model &m);

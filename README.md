@@ -192,7 +192,8 @@ not fit in flash.
   switch off on battery).
 - **Battery.** A **Battery saver** switch turns the wake word off on battery (OK
   still talks) and lets the chip sleep between Wi-Fi beacons: about 0.7 % an hour
-  instead of 4 %. **Quiet at night** does the same during the night hours.
+  instead of 4 %. **Quiet at night** does the same during the night hours, and
+  **Sleep at night** puts the device into deep sleep until morning.
   Details in [Battery and power](docs/power.md).
 
 ## Home Assistant blueprints
