@@ -43,7 +43,7 @@ measurements changed a decision, the section says so.
 | Battery ADC | 4 | ADC1 channel 3, through a 1:2 divider |
 | Charging | 2 | LOW while charging |
 | Charge complete | 1 | HIGH when full |
-| RTC interrupt | 5 | Not used |
+| RTC interrupt | 5 | PCF8563 alarm, open drain; wakes the chip from night sleep |
 | NFC field detect / power | 7 / 21 | Not used |
 | E-paper CS / DC / RST / BUSY | 11 / 10 / 9 / 8 | Driver defaults (`components/zectrix_epd`) |
 | E-paper power | 6 | Driver default |
@@ -184,6 +184,14 @@ references point at `repo:path`.
   GPIO18, GPIO2 (USB in) and GPIO5 (RTC alarm, open drain, needs a pull-up).
   GPIO39 (UP) cannot wake the chip. No measured battery life anywhere; hearth
   estimates ~1.5 days at 60 mA.
+- **Deep sleep, measured here** (2026-12-02, `night_sleep.cpp`): GPIO17 is an RTC
+  pin and its hold lasts through deep sleep, so the board stays on. EXT1
+  (any low) on GPIO0, 2, 5 and 18 with the RTC pull-ups on wakes it; the
+  PCF8563 alarm woke it on the minute. The PCF8563 keeps UTC, and ESPHome's
+  `pcf8563` component writes every register back from its cached copy on each
+  time sync, so the alarm is set right before sleeping and cleared, then the
+  time re-read, at boot. libc's `localtime()` is UTC on the device (ESPHome
+  keeps the zone itself): use `ESPTime` for local hours.
 - **Flash**: back up all 16 MB first. The factory layout is xiaozhi's (ota_0 at
   0x20000); epaper-rs advises never writing the bootloader. Factory bootloader
   header decodes to DIO 80 MHz.

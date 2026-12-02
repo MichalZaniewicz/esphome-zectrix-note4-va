@@ -388,21 +388,31 @@ void home(Display &d, const Model &m, const PageFonts &f) {
 // NIGHT: a big quiet clock on paper, and what tomorrow starts with.
 void night(Display &d, const Model &m, const PageFonts &f) {
   const Strings &T = *m.tr;
-  text(d, f.small, 200, 46, MUTED, cap_first(m.weekday) + ", " + m.date, Align::CENTER);
-  fixed_digits(d, f.clock, 200, 160, K, hhmm(m.hour, m.minute));
+  if (m.asleep_until >= 0) {
+    // The device is going to sleep until morning (core.yaml night_sleep): a
+    // clock would stop at the minute it fell asleep, so the big digits are the
+    // hour it wakes at, under a label that says so.
+    text(d, f.label, 200, 46, MUTED, upper(T.asleep_until), Align::CENTER, paper(), 1.5f);
+    fixed_digits(d, f.clock, 200, 160, K, hhmm(m.asleep_until, 0));
+  } else {
+    text(d, f.small, 200, 46, MUTED, cap_first(m.weekday) + ", " + m.date, Align::CENTER);
+    fixed_digits(d, f.clock, 200, 160, K, hhmm(m.hour, m.minute));
+  }
   hline(d, 150, 250, 190, ink(160));
-  // The evening brief (HA writes it about tomorrow) or the forecast.
+  // The evening brief, or tomorrow's forecast under a "Tomorrow" label. HA
+  // writes the evening brief starting with the word for tomorrow; one that
+  // does not is still the morning's, about today, and has no place here.
   std::vector<std::string> lines;
-  bool label = true;
-  if (!m.now_body.empty() && m.now_level == NowLevel::BRIEF) {
+  bool label = false;
+  if (!m.now_body.empty() && m.now_level == NowLevel::BRIEF &&
+      lower(m.now_body).rfind(lower(T.tomorrow), 0) == 0) {
     lines = wrap_phrase(f.body, m.now_body, 340, 2);
-    // "Tomorrow, frost in the morning..." already says it: no label over it.
-    label = lower(m.now_body).rfind(lower(T.tomorrow), 0) != 0;
+  } else if (!std::isnan(m.fc_hi)) {
+    lines = {deg(m.fc_hi) + " / " + deg(m.fc_lo) + (m.fc_summary.empty() ? "" : "  ·  " + fit_phrase(f.body, m.fc_summary, 220))};
+    label = true;
   }
   if (label)
     text(d, f.label, 200, 214, MUTED, upper(T.tomorrow), Align::CENTER, paper(), 1.5f);
-  if (lines.empty() && !std::isnan(m.fc_hi))
-    lines = {deg(m.fc_hi) + " / " + deg(m.fc_lo) + (m.fc_summary.empty() ? "" : "  ·  " + fit_phrase(f.body, m.fc_summary, 220))};
   for (size_t i = 0; i < lines.size(); i++)
     text(d, f.body, 200, 240 + (int) i * 22, K, lines[i], Align::CENTER);
 }

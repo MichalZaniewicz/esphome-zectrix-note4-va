@@ -129,6 +129,9 @@ struct Model {
 
   // timer
   bool timer_active = false;
+  // Night sleep (core.yaml night_sleep): the hour the device wakes at, drawn on
+  // the night page instead of a clock that would stop. -1 = awake.
+  int asleep_until = -1;
   std::string timer_name;   // "Pasta"
   int timer_remaining = 0;  // s
   int timer_total = 0;      // s
@@ -238,6 +241,8 @@ class Note4UI : public Component {
   // flash together instead of one each. Urgent changes (an alarm, a to-do, a
   // timer, Wi-Fi or HA lost) call changed(false).
   void changed_lazy();
+  // A refresh is wanted but not yet handed to the driver.
+  bool pending() const { return dirty_full_ || dirty_live_ || dirty_lazy_; }
   static constexpr uint32_t LAZY_GAP_MS = 15 * 60 * 1000;
   static constexpr uint32_t LAZY_AFTER_BOOT_MS = 3 * 60 * 1000;
   void set_gray_enabled(bool on) { gray_enabled_ = on; }

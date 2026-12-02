@@ -328,6 +328,8 @@ esphome:
     - priority: 1100
       then:
         - lambda: |-
+            // Back from night sleep: release the pins it held (night_sleep.h).
+            note4_ui::night_sleep::on_boot();
             for (gpio_num_t pin : {GPIO_NUM_46, GPIO_NUM_21}) {
               gpio_set_level(pin, 0);
               gpio_set_direction(pin, GPIO_MODE_OUTPUT);
@@ -407,6 +409,14 @@ esphome:
             id(ui).set_gray_live(id(gray16).state);
             id(epd)->set_partial_after_gray(id(gray16).state);
             id(epd)->set_fast_mono(id(fast_refresh).state);
+            // The RTC alarm only ever serves one night: off until the next.
+            // Then re-read the RTC, so the pcf8563 component's copy of its
+            // registers (it writes them all back on every HA time sync) has
+            // the alarm off too.
+            note4_ui::night_sleep::rtc_alarm_clear(id(i2c_bus));
+            id(rtc_time)->read_time();
+            if (!note4_ui::night_sleep::wake_reason().empty())
+              ESP_LOGI("night_sleep", "Woke up: %s", note4_ui::night_sleep::wake_reason().c_str());
             id(ui_ready) = true;
             const std::string want = id(skin_select).current_option().str();
             if (!want.empty() && !id(ui).set_skin(want))
@@ -506,6 +516,8 @@ api:
             if (id(ui).screen() == note4_ui::Screen::IDLE) {
               if (brief) id(ui).changed_lazy();
               else id(ui).changed(false);
+            } else if (id(ui).screen() == note4_ui::Screen::NIGHT) {
+              id(ui).changed_lazy();  // the night page shows the evening brief
             }
         # An alarm is worth interrupting the forecast or a finished answer for.
         - if:
@@ -569,6 +581,9 @@ api:
             m.fc_sunrise = std::string(sunrise);
             m.fc_sunset = std::string(sunset);
             if (id(ui).screen() == note4_ui::Screen::WEATHER) id(ui).changed(false);
+            // The night page shows tomorrow too ("Tomorrow 4° / -7°"); it was
+            // drawn without it when the forecast came after the page.
+            else if (id(ui).screen() == note4_ui::Screen::NIGHT) id(ui).changed_lazy();
 
     # Today's events for the day timeline (hours as floats, 9.5 = 9:30; the
     # three arrays are read in step, up to the shortest), plus the "next" line.
@@ -1381,6 +1396,13 @@ voice_assistant:
 ###############################################################################
 
 globals:
+  # NIGHT SLEEP: not before this millis() value. Three minutes after a boot
+  # (also safe_mode's one-minute "this build boots" check), two after any
+  # button or the charger.
+  - id: night_awake_until
+    type: uint32_t
+    restore_value: false
+    initial_value: '180000'
   - id: init_in_progress
     type: bool
     restore_value: false
@@ -1844,6 +1866,9 @@ script:
             and:
               - switch.is_on: boot_sound_enabled
               - lambda: |-
+                  // Never when waking from night sleep: that is the alarm at
+                  // the end of the night, or a hand on the button in the dark.
+                  if (!note4_ui::night_sleep::wake_reason().empty()) return false;
                   const auto t = id(rtc_time).now();
                   return !t.is_valid() || (t.hour >= 7 && t.hour < 22);
           then:
@@ -1938,6 +1963,73 @@ script:
                    night ? "yes" : "no", on_battery ? "yes" : "no");
           if (allowed) id(start_wake_word).execute();
           else if (!id(va).is_running()) id(stop_wake_word).execute();
+
+  # NIGHT SLEEP ("Sleep at night", off by default). On battery, through the
+  # night page's hours, the chip sleeps instead of idling: the panel keeps the
+  # night page without power, and the RTC's alarm wakes the device at
+  # night_end. OK or DOWN wakes it in the dark (for two minutes, then it sleeps
+  # again), and so does plugging in USB (then it stays up). Nothing is heard
+  # while it sleeps, and HA shows it unavailable until morning.
+  #
+  # Only when nothing is going on: no conversation, timer or playback, the page
+  # of the day or the night clock on screen, no button for two minutes and
+  # three since boot. Checked every 30 s.
+  - id: night_sleep_check
+    then:
+      - lambda: |-
+          if (!id(ui_ready) || !id(night_sleep_enabled).state || id(night_sleep).is_running()) return;
+          if ((int32_t) (millis() - id(night_awake_until)) < 0) return;
+          const auto t = id(rtc_time).now();
+          const int sh = ${night_start}, eh = ${night_end};
+          if (!t.is_valid() || !(sh > eh ? (t.hour >= sh || t.hour < eh) : (t.hour >= sh && t.hour < eh))) return;
+          if (id(charging).state || id(charge_complete).state) return;  // USB: no need
+          if (id(va).is_running() || id(ui).model().timer_active) return;
+          if (id(speaker_media_player)->state != media_player::MEDIA_PLAYER_STATE_IDLE) return;
+          const auto scr = id(ui).screen();
+          if (scr != note4_ui::Screen::IDLE && scr != note4_ui::Screen::NIGHT) return;
+          const std::string busy = note4_ui::night_sleep::wake_pins_busy();
+          if (!busy.empty()) {
+            ESP_LOGD("night_sleep", "Not sleeping: %s is low", busy.c_str());
+            return;
+          }
+          id(night_sleep).execute();
+
+  # The night page with the wake-up hour instead of a clock, a wait for the
+  # panel to finish, one last look, the alarm, and off.
+  - id: night_sleep
+    mode: single
+    then:
+      - lambda: |-
+          id(ui).model().asleep_until = ${night_end};
+          id(ui).show(note4_ui::Screen::NIGHT);
+      - delay: 1s
+      - wait_until:
+          condition:
+            lambda: return !id(ui).pending() && !id(epd)->is_busy();
+          timeout: 30s
+      - lambda: |-
+          namespace ns = note4_ui::night_sleep;
+          auto abort = [](const char *why) {
+            ESP_LOGI("night_sleep", "Staying awake: %s", why);
+            id(ui).model().asleep_until = -1;
+            id(ui).changed(false);
+          };
+          if ((int32_t) (millis() - id(night_awake_until)) < 0) return abort("a button");
+          if (id(charging).state || id(charge_complete).state) return abort("USB");
+          if (id(va).is_running()) return abort("a conversation");
+          const ESPTime t = id(rtc_time).now();
+          const time_t now = t.timestamp;
+          const time_t wake = ns::next_local_hour(t, ${night_end});
+          struct tm u;
+          gmtime_r(&wake, &u);
+          if (!ns::rtc_alarm_set(id(i2c_bus), u.tm_hour, u.tm_min)) return abort("the RTC alarm did not set");
+          const std::string busy = ns::wake_pins_busy();
+          if (!busy.empty()) {
+            ns::rtc_alarm_clear(id(i2c_bus));
+            return abort((busy + " is low").c_str());
+          }
+          // The backup timer: ten minutes after the alarm, should it fail.
+          ns::enter((uint32_t) (wake - now) + 600);
 
   # STOP: everything it can stop, in the order that matters: the alarm first
   # (it is the loudest and the most likely reason to reach for it), then a
@@ -2098,6 +2190,7 @@ interval:
   - interval: 30s
     then:
       - script.execute: listen_policy
+      - script.execute: night_sleep_check
 
   # HOME ASSISTANT LINK. Only a client subscribed to states counts: that is
   # Home Assistant. A log viewer or an OTA upload is an API client too, and
@@ -2211,6 +2304,8 @@ binary_sensor:
       mode: INPUT_PULLUP
       inverted: true
       ignore_strapping_warning: true
+    on_press:
+      - lambda: id(night_awake_until) = millis() + 120000;  # night_sleep waits
     on_multi_click:
       - timing:
           - ON for at most 1s
@@ -2233,6 +2328,7 @@ binary_sensor:
     filters:
       - delayed_on: 20ms
     on_press:
+      - lambda: id(night_awake_until) = millis() + 120000;  # night_sleep waits
       - script.execute:
           id: ui_nav
           dir: -1
@@ -2252,6 +2348,8 @@ binary_sensor:
       inverted: true
     filters:
       - delayed_on: 20ms
+    on_press:
+      - lambda: id(night_awake_until) = millis() + 120000;  # night_sleep waits
     on_click:
       - min_length: 20ms
         max_length: 1s
@@ -2288,6 +2386,7 @@ binary_sensor:
       - delayed_on_off: 500ms
     on_state:
       - lambda: id(ui).model().charging = x;
+      - lambda: id(night_awake_until) = millis() + 120000;  # night_sleep waits
       - script.execute: listen_policy
   - platform: gpio
     id: charge_complete
@@ -2419,6 +2518,16 @@ switch:
       - script.execute: listen_policy
     on_turn_off:
       - script.execute: listen_policy
+
+  # Deep sleep through the night on battery (script night_sleep). Off by
+  # default: the device is unreachable until morning while it sleeps.
+  - platform: template
+    id: night_sleep_enabled
+    name: "Sleep at night"
+    icon: mdi:power-sleep
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
 
   # The night clock between night_start and night_end (substitutions).
   - platform: template
