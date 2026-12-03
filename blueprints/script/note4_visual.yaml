@@ -10,9 +10,10 @@ blueprint:
     (number: the high, then the low, rain and wind as small figures), a
     forecast for several days or hours, prices or readings over time, a
     schedule or agenda, a recipe or steps, a comparison, or one key figure
-    with its context. Call it before you answer; then keep the spoken answer
-    short and do not read out every value, the screen shows them. Skip it
-    for yes/no answers and small talk.
+    with its context. Call it before you answer; then answer in one short
+    sentence (about a dozen words) and do not read out the values: the
+    screen shows them, and a long answer does not fit above the picture.
+    Skip it for yes/no answers and small talk.
     The device does the layout.
     (Setup: create a script from this blueprint, leave its description empty
     and expose it to Assist; the agent needs control of Home Assistant.)
