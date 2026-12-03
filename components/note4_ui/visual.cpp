@@ -1,6 +1,7 @@
 #include "visual.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -78,9 +79,24 @@ struct Item {
   float v;
 };
 
+// A number as the screen's language writes it: agents send "3.5", Polish
+// reads "3,5". Only a dot between two digits changes, so "2.5 mm" does and
+// "ok." does not.
+std::string local_decimals(const std::string &s, char sep) {
+  if (sep == '.')
+    return s;
+  std::string out = s;
+  for (size_t i = 1; i + 1 < out.size(); i++)
+    if (out[i] == '.' && isdigit((unsigned char) out[i - 1]) && isdigit((unsigned char) out[i + 1]))
+      out[i] = sep;
+  return out;
+}
+
 // The data in step, at most `cap` items. A list sent as labels only (no
-// values) is read as values: those are its lines.
+// values) is read as values: those are its lines. Values of the charts and
+// the number get the language's decimal separator; a list's rows are text.
 std::vector<Item> items(const Model &m, size_t cap) {
+  const char sep = m.visual.kind == "list" || m.tr == nullptr ? '.' : m.tr->decimal_sep;
   std::vector<std::string> labels = m.visual.labels, values = m.visual.values;
   if (values.empty())
     values.swap(labels);
@@ -90,7 +106,7 @@ std::vector<Item> items(const Model &m, size_t cap) {
     const std::string l = i < labels.size() ? trim(labels[i]) : std::string();
     if (v.empty() && l.empty())
       continue;
-    out.push_back({l, v, parse_num(v)});
+    out.push_back({l, local_decimals(v, sep), parse_num(v)});
   }
   return out;
 }

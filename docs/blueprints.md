@@ -133,7 +133,7 @@ description, which tells it when a picture helps. If your agent still answers
 in words only, add a line to its instructions, for example: *"When an answer
 holds numbers or several items (the weather, even for one day, a forecast for
 several days, prices over the day, a timetable, recipe steps), call the Note 4
-picture tool before answering, then keep the spoken answer short."* Naming the
+picture tool before answering, then answer in one short sentence."* Naming the
 kind for your most common questions helps most, for example *"one-day weather:
 kind number, values [high, low, "2 mm", "15 km/h"], labels [a few words about
 the day, "low", "rain", "wind"], unit °C"*.
