@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "pages.h"
+#include "visual.h"
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -285,12 +286,17 @@ std::vector<Rect> Note4UI::live_(Screen s) const {
 void Note4UI::set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label) {
   if (this->page_fonts_ == nullptr)
     this->page_fonts_ = new PageFonts();  // NOLINT(cppcoreguidelines-owning-memory): lives as long as the UI
-  *this->page_fonts_ = PageFonts{clock, title, time, body, small, label, nullptr};
+  *this->page_fonts_ = PageFonts{clock, title, time, body, small, label, nullptr, nullptr};
 }
 
 void Note4UI::set_page_value_font(Font *value) {
   if (this->page_fonts_ != nullptr)
     this->page_fonts_->value = value;
+}
+
+void Note4UI::set_page_big_font(Font *big) {
+  if (this->page_fonts_ != nullptr)
+    this->page_fonts_->big = big;
 }
 
 void Note4UI::draw(Display &d) {
@@ -302,6 +308,10 @@ void Note4UI::draw(Display &d) {
   }
   if (this->skin_ != nullptr)
     this->skin_->draw(d, this->screen_, this->model_);
+  // A picture for the answer: the skin's answer above, the picture below in
+  // one shared design (the skin has kept its answer out of that half).
+  if (this->screen_ == Screen::ANSWER && has_visual(this->model_) && this->page_fonts_ != nullptr)
+    visual_draw(d, this->model_, *this->page_fonts_);
 }
 
 }  // namespace note4_ui

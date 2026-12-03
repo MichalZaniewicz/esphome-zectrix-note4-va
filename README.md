@@ -66,7 +66,10 @@ https://github.com/user-attachments/assets/739e57ce-5302-49bd-9ff6-e4ff90930f4c
 The wake word runs on the device. Your question goes to the Home Assistant Assist
 pipeline you already use (speech-to-text, a conversation agent or an LLM,
 text-to-speech). While the reply is spoken, the e-paper types it out a few words
-per partial refresh, and the answer stays on the screen until you look away. The
+per partial refresh, and the answer stays on the screen until you look away. An
+LLM agent can also draw with it: bars for the week's weather, a line for
+electricity prices, a timetable, recipe steps or one big number, laid out by the
+device. The
 rest of the time the device shows a **page of the day** that Home Assistant keeps
 current through four blueprints, with today's plan, tomorrow's forecast and the
 house one button away.
@@ -209,6 +212,7 @@ changes nothing, so the e-paper only refreshes when the content does. More in
 | ["Now" card](blueprints/automation/note4_now_card.yaml) | The one thing that matters: an alarm (smoke, gas, CO, leak), then a window open too long, a weather warning, a vacuum in error, a plant with a problem or a recent event, else a one-sentence day brief written by AI Task every morning. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_now_card.yaml) |
 | [Tomorrow's forecast](blueprints/automation/note4_forecast.yaml) | Hourly temperature and rain for 6:00-24:00 tomorrow, high/low, when rain starts, wind, humidity, sunrise and sunset, from any weather entity with hourly and daily forecasts. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml) |
 | [Today's events](blueprints/automation/note4_calendar.yaml) | The day timeline, all-day items and the "next" line from one or more calendars. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
+| [A picture with the answer](blueprints/script/note4_visual.yaml) | Not an automation but a tool for your LLM conversation agent: while it answers, it can put bars, a line, a list or one big number on the screen, and the device does the layout. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fnote4_visual.yaml) |
 | [The house](blueprints/automation/note4_home.yaml) | Up to eight entities for the house page (temperatures, humidity, windows, doors, locks, the vacuum, power), each with its pictogram, and alerts when something needs attention. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml) |
 
 Every blueprint asks for the **device name**: the ESPHome `name` with dashes
@@ -243,7 +247,7 @@ The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esp
 | | |
 |---|---|
 | [Installation](docs/installation.md) | Backup, the thin config, first flash, updates, adding it to Home Assistant |
-| [Blueprints](docs/blueprints.md) | The four blueprints and every device action they call |
+| [Blueprints](docs/blueprints.md) | The blueprints and every device action they call |
 | [Screens and buttons](docs/screens.md) | Every screen, the buttons, the skins, the languages, the settings in Home Assistant |
 | [Battery and power](docs/power.md) | Measured battery life, the battery saver, light sleep, how often the panel refreshes |
 | [Troubleshooting](docs/troubleshooting.md) | Wi-Fi, "No HA", a wake word that does not react, no sound, ghosting, logs |
@@ -258,6 +262,7 @@ The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esp
 - [x] Nine skins tuned on the real panel, partial refreshes on top of a 16-grey page
 - [x] Today's plan, the house page and the night clock
 - [x] Four Home Assistant blueprints
+- [x] Pictures with the answer: the LLM agent draws bars, lines, lists and numbers
 - [x] Battery saver with light sleep, fewer full refreshes
 - [ ] Battery life over a full day and night, measured
 - [ ] A setup wizard that writes the config and the automations
@@ -331,6 +336,7 @@ components/
   zectrix_epd/           # e-paper display driver (SSD2683, ported from Zectrix)
   note4_ui/              # UI model, refresh policy, skins, shared pages, string tables
 blueprints/automation/   # the four Home Assistant blueprints
+blueprints/script/       # the conversation agent's tool for pictures
 ci/local.yaml            # validates/compiles the working tree (CI uses this)
 docs/                    # documentation, hardware notes, media
 ```

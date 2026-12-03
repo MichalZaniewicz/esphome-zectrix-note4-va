@@ -3,13 +3,16 @@
 The device only draws. Home Assistant decides what is worth showing and pushes
 it with a few device actions. Four blueprints in
 [`blueprints/automation/`](../blueprints/automation/) do that for you: import the
-ones you want, then create one automation from each.
+ones you want, then create one automation from each. A fifth, in
+[`blueprints/script/`](../blueprints/script/), is a tool for your conversation
+agent: [a picture with the answer](#a-picture-with-the-answer).
 
 | Blueprint | Feeds | Import |
 |---|---|---|
 | ["Now" card](#now-card) | The card on the page of the day: the one thing that matters right now. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_now_card.yaml) |
 | [Tomorrow's forecast](#tomorrows-forecast) | The forecast page, and the night clock's line about tomorrow. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml) |
 | [Today's events](#todays-events) | The day timeline and "next" line on the page of the day, and the plan page. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
+| [A picture with the answer](#a-picture-with-the-answer) | Bars, a line, a list or one big number beside a spoken answer, drawn when the LLM agent decides to. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fnote4_visual.yaml) |
 | [The house page](#the-house-page) | Up to eight cells: temperatures, windows, the vacuum, anything. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml) |
 
 ## Inputs every blueprint shares
@@ -111,6 +114,45 @@ per cell). The house page joins the UP/DOWN pages once it has data.
 Runs when any of the entities changes, every 5 minutes, and at Home Assistant
 start.
 
+## A picture with the answer
+
+[`note4_visual.yaml`](../blueprints/script/note4_visual.yaml), Home Assistant
+2025.8 or newer. A **script** blueprint, not an automation: the script it makes is
+a tool your conversation agent can call while it works on an answer. Needs an
+LLM agent that may control Home Assistant (OpenAI, Google Generative AI,
+Anthropic, Ollama and others, with "Assist" ticked in its settings).
+
+| Input | |
+|---|---|
+| **Device names** | The device name of each Note 4 (see above). |
+| **Only for questions asked to the Note** | On by default: a Note draws only when the question was asked to it, not when you talk to your phone or another speaker that uses the same agent. With several Notes it is always on. |
+
+After creating the script, **expose it to Assist** (Settings > Voice assistants >
+Expose) and leave its description empty: the agent then reads the blueprint's
+description, which tells it when a picture helps. If your agent still answers
+in words only, add a line to its instructions, for example: *"When an answer
+holds numbers or several items (the weather, even for one day, a forecast for
+several days, prices over the day, a timetable, recipe steps), call the Note 4
+picture tool before answering, then keep the spoken answer short."* Naming the
+kind for your most common questions helps most, for example *"one-day weather:
+kind number, values [high, low, "2 mm", "15 km/h"], labels [a few words about
+the day, "low", "rain", "wind"], unit °C"*.
+
+The agent picks one of four kinds and sends the data; the device does the
+layout (scales, which labels fit, what to leave out):
+
+| Kind | Data | For example |
+|---|---|---|
+| `bars` | Up to 12 values, one per short label | The week's temperatures, rain per hour, monthly energy |
+| `line` | Up to 48 values in order | Electricity prices over the day, a temperature trend |
+| `list` | Up to 7 rows of label and text; no labels gives numbered steps | A timetable, today's agenda, a recipe |
+| `number` | One big value with what it is, up to 3 small figures beside it | Tomorrow's high with the low, rain and wind; "36 · 15% of 240" |
+
+The answer screen keeps the look of your skin: the question and the answer stay
+in the top half, typed in a smaller size when needed, and the picture takes the
+lower half. It stays up a little longer than a plain answer
+(`visual_extra_idle`, 40 s more) and is cleared by the next question.
+
 ## Device actions
 
 Home Assistant shows them as `esphome.<device name>_<action>`, for example
@@ -124,6 +166,7 @@ Home Assistant shows them as `esphome.<device name>_<action>`, for example
 | `set_allday` | `titles` | Today's all-day items. |
 | `set_home` | `labels`, `values`, `alerts` (booleans) | The house page, up to eight cells. |
 | `set_home_icons` | `icons` | One pictogram per `set_home` cell: `temp`, `humidity`, `window`, `window_open`, `door`, `door_open`, `vacuum`, `power`, `leak`, `smoke`, `light`, `lock`, `plant`, or empty. |
+| `show_visual` | `kind` (`bars`, `line`, `list`, `number`), `title`, `labels`, `values`, `unit`, `conversation_only` | A picture with the answer (see above). During a conversation it waits for the answer; otherwise it is shown at once, unless `conversation_only`. |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switches the screen. Ignored during a conversation; `timer` only while a timer runs. |
 
 An example:

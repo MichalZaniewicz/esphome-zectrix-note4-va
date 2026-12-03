@@ -22,6 +22,7 @@ struct PageFonts {
   Font *small{nullptr};  // secondary text (hinted, 1-bit)
   Font *label{nullptr};  // caps labels (hinted, 1-bit)
   Font *value{nullptr};  // house values: digits only, larger than title
+  Font *big{nullptr};    // a visual answer's one number (visual.cpp)
 };
 
 bool page_screen(Screen s);  // AGENDA, HOME, NIGHT

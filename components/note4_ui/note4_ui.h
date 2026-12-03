@@ -116,6 +116,18 @@ struct Model {
   std::array<float, 92> mic_history{};  // 0..1, newest last
   int listen_seconds = 0;
   std::vector<std::pair<std::string, std::string>> facts;  // answer key facts ("15:00", "rain starts")
+  // A picture for the answer (core.yaml show_visual, visual.cpp): the agent
+  // picks the kind and sends the data, the device does the layout. While one is
+  // set, the skin draws its answer screen as always but keeps the answer above
+  // Visual::TOP in a smaller size (uu::pick_answer_type), and the picture takes
+  // the lower half, whatever the skin.
+  struct Visual {
+    static constexpr int TOP = 150;  // first row of the picture's half
+    std::string kind;   // "bars", "line", "list", "number"; empty = none
+    std::string title;  // "Warsaw this week"
+    std::string unit;   // "°C", "%", "zł", "km"
+    std::vector<std::string> labels, values;  // in step; a list may leave labels empty
+  } visual;
 
   // tomorrow's forecast
   std::string fc_day, fc_date;            // "Wednesday", "18 November" (from HA)
@@ -269,6 +281,8 @@ class Note4UI : public Component {
   void set_page_fonts(Font *clock, Font *title, Font *time, Font *body, Font *small, Font *label);
   // Optional: the house page's numbers (digits and - , . only). Call after set_page_fonts.
   void set_page_value_font(Font *value);
+  // Optional: the big number of a visual answer (digits and , . - + % :). Call after set_page_fonts.
+  void set_page_big_font(Font *big);
 
  protected:
   std::vector<Rect> live_(Screen s) const;
