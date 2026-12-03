@@ -19,6 +19,9 @@ const int ANS_X = 16, ANS_W = 368;
 // The top line: the day page's date sits on this baseline; on LISTEN, THINK
 // and ANSWER the conversation steps do. Marks on Instrument Sans 13's x-height.
 const int TOP_Y = 36, STRIP_CY = 32;
+// The home screen's footer: room kept on the right for a running timer, the
+// width of its live rect.
+const int TIMER_W = 150;
 
 // Left edge of uu::steps_strip at the right margin, for the THINK live rect.
 int strip_left(Font *f, const Model &m) {
@@ -54,7 +57,7 @@ std::vector<Rect> QuietSkin::live_regions(Screen s, const Model &m) const {
     case Screen::IDLE: {
       std::vector<Rect> r{{8, 52, 384, 128}};
       if (m.timer_active)
-        r.push_back({260, 226, 126, 32});  // the minutes, once a minute
+        r.push_back({384 - TIMER_W - 2, 280, TIMER_W + 4, 18});  // the footer's minutes, once a minute
       return r;
     }
     case Screen::LISTEN:
@@ -84,71 +87,80 @@ void QuietSkin::idle_(Display &d, const Model &m) {
   fixed_digits(d, f_huge_, 12 + measure(f_huge_, "00:00") / 2, 170, ink(), hhmm(m.hour, m.minute));
   hline(d, 16, 384, 192, RULE);
 
-  // three quiet columns: next, now, timer
-  text(d, f_tiny_, 16, 220, MUTED, fit(f_tiny_, T.next, 116));
-  if (m.next_time.empty() && m.next_title.empty()) {
-    text(d, f_body_, 16, 252, ink(), "—");
-    text(d, f_small_, 16, 274, MUTED, fit(f_small_, lower(T.nothing_more_today), 116));
-  } else {
-    text(d, f_body_, 16, 252, ink(), fit(f_body_, m.next_time, 116));
-    text(d, f_small_, 16, 274, MUTED, fit(f_small_, m.next_title, 116));
-  }
+  this->now_line_(d, m);
 
-  this->now_col_(d, m);
-
-  const int x = 264;
+  // The footer, whispered: the next event on the left; on the right the timer
+  // or, without one, how to ask.
+  const int FOOT_Y = 294;
+  int right_x;
   if (m.timer_active) {
-    // Whole minutes: the page is refreshed once a minute for a timer; the
-    // seconds are on the timer screen.
-    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, cap_first(m.timer_name), 116));
-    text(d, f_body_, x, 252, ink(), uu::timer_minutes(m));
-    if (!m.timer_end.empty())
-      text(d, f_small_, x, 274, MUTED, subst(T.until, m.timer_end));
+    // Whole minutes: the page is refreshed once a minute for a timer (the
+    // live rect below); the seconds are on the timer screen.
+    right_x = 384 - TIMER_W;
+    const std::string mins = uu::timer_minutes(m);
+    const int mw = measure(f_small_, mins);
+    text(d, f_small_, 384, FOOT_Y, ink(), mins, Align::RIGHT);
+    text(d, f_small_, 384 - mw - 8, FOOT_Y, MUTED, fit(f_small_, cap_first(m.timer_name), TIMER_W - mw - 8),
+         Align::RIGHT);
   } else {
     // With the wake word off, the button is the way in.
-    text(d, f_tiny_, x, 220, MUTED, fit(f_tiny_, m.listening ? T.say : T.press, 116));
-    text(d, f_body_, x, 252, ink(), m.listening ? fit(f_body_, subst(T.quoted, m.wake_word), 116) : std::string("OK"));
-    text(d, f_small_, x, 274, MUTED, fit(f_small_, T.and_ask, 116));
+    const std::string hint =
+        m.listening ? std::string(T.say) + " " + subst(T.quoted, m.wake_word) + " " + T.and_ask : std::string(T.press_ok);
+    const std::string h = fit(f_small_, hint, 180);
+    right_x = 384 - measure(f_small_, h);
+    text(d, f_small_, 384, FOOT_Y, MUTED, h, Align::RIGHT);
+  }
+  const int left_w = right_x - 20 - 16;
+  if (m.next_time.empty() && m.next_title.empty()) {
+    text(d, f_small_, 16, FOOT_Y, MUTED, fit(f_small_, T.nothing_more_today, left_w));
+  } else {
+    const std::string t = fit(f_small_, m.next_time, left_w);
+    text(d, f_small_, 16, FOOT_Y, ink(), t);
+    const int tx = 16 + measure(f_small_, t) + (t.empty() ? 0 : 8);
+    text(d, f_small_, tx, FOOT_Y, MUTED, fit(f_small_, m.next_title, 16 + left_w - tx));
   }
 }
 
-// Middle column. An alarm is the only black block quiet ever draws.
-void QuietSkin::now_col_(Display &d, const Model &m) {
+// Under the clock, one thing across the width: the day's brief as a quoted
+// sentence in italics, or what needs doing now. An alarm is the only black
+// block quiet ever draws.
+void QuietSkin::now_line_(Display &d, const Model &m) {
   const Strings &T = *m.tr;
-  const int x = 140, w = 116;
+  const int x = 16, w = 368;
   if (m.now_level == NowLevel::BRIEF) {
-    text(d, f_tiny_, x, 220, MUTED, uu::brief_label(m));
-    auto l = wrap_n(f_small_, brief_text(m), w, 4);
-    for (size_t i = 0; i < l.size(); i++)
-      text(d, f_small_, x, 238 + (int) i * 16, ink(), l[i]);
+    const std::string s = subst(T.quoted, brief_text(m));
+    const auto two = wrap(f_italic_, s, w);
+    if (two.size() <= 2) {
+      text(d, f_tiny_, x, 214, MUTED, uu::brief_label(m));
+      for (size_t i = 0; i < two.size(); i++)
+        text(d, f_italic_, x, 240 + (int) i * 26, ink(), two[i]);
+      return;
+    }
+    // A long brief: three lines of the upright 22. "Today" goes (a home
+    // screen is about today) to give them air; "Tomorrow" has to stay.
+    const bool tomorrow = uu::brief_label(m) == std::string(T.tomorrow);
+    if (tomorrow)
+      text(d, f_tiny_, x, 214, MUTED, uu::brief_label(m));
+    const int y0 = tomorrow ? 236 : 226, pitch = tomorrow ? 20 : 22;
+    const auto three = wrap_n(f_say_s_, s, w, 3);
+    for (size_t i = 0; i < three.size(); i++)
+      text(d, f_say_s_, x, y0 + (int) i * pitch, ink(), three[i]);
     return;
   }
-  bool alarm = m.now_level == NowLevel::ALARM;
-  Color bg = alarm ? ink() : paper();
-  Color fg = alarm ? paper() : ink();
-  Color dim = alarm ? paper() : MUTED;
+  const bool alarm = m.now_level == NowLevel::ALARM;
+  const Color bg = alarm ? ink() : paper();
+  const Color fg = alarm ? paper() : ink();
+  const Color dim = alarm ? paper() : MUTED;
   int tx = x, tw = w;
   if (alarm) {
-    fill_rect(d, 134, 200, 124, 98, ink());
-    tx = 142;
-    tw = 108;
+    fill_rect(d, 8, 200, 384, 80, ink());
+    tx = 20;
+    tw = 360;
   }
-  text(d, f_tiny_, tx, 220, dim, alarm ? T.alarm : T.now, Align::LEFT, bg);
-  // A title that takes two lines whole gets them; a longer one (an entity's
-  // name, "Szkoła Kacpra ...") is cut to one line so the body under it (the
-  // grade, the room) still shows.
-  const auto two = wrap(f_body_, m.now_title, tw);
-  bool fits2 = two.size() == 2;
-  for (const auto &l : two)
-    fits2 = fits2 && measure(f_body_, l) <= tw;
-  if (fits2 && measure(f_body_, m.now_title) > tw) {
-    for (size_t i = 0; i < two.size(); i++)
-      text(d, f_body_, tx, 248 + (int) i * 28, fg, two[i], Align::LEFT, bg);
-    return;
-  }
-  text(d, f_body_, tx, 252, fg, fit_phrase(f_body_, m.now_title, tw), Align::LEFT, bg);
-  std::string sub = m.now_body.empty() ? m.now_detail : m.now_body;
-  text(d, f_small_, tx, 274, dim, fit_phrase(f_small_, sub, tw), Align::LEFT, bg);
+  text(d, f_tiny_, tx, 214, dim, alarm ? T.alarm : T.now, Align::LEFT, bg);
+  text(d, f_body_, tx, 244, fg, fit_phrase(f_body_, m.now_title, tw), Align::LEFT, bg);
+  const std::string sub = m.now_body.empty() ? m.now_detail : m.now_body;
+  text(d, f_small_, tx, 266, dim, fit_phrase(f_small_, sub, tw), Align::LEFT, bg);
 }
 
 // ------------------------------------------------------------------ LISTEN
