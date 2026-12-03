@@ -335,6 +335,9 @@ int TilesSkin::answer_bottom_(const Model &m) const {
   const AnswerType t = answer_type_(m);
   const int n = std::max(1, std::min(t.lines, (int) wrap(t.font, m.answer, ANS_W).size()));
   const int bottom = t.base + (n - 1) * t.pitch + (t.size * 22 + 50) / 100 + 12;
+  // With a picture the lower half is the picture's: the tile ends above it.
+  if (!m.visual.kind.empty())
+    return std::min(std::max(THINK_BOTTOM, bottom), Model::Visual::TOP - 8);
   return std::max(THINK_BOTTOM, bottom);
 }
 

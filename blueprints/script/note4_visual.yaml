@@ -1,0 +1,117 @@
+blueprint:
+  name: Note 4 - a picture with the answer
+  # The description below is also what the conversation agent reads to know
+  # when to use the tool (a script without a description of its own gets the
+  # blueprint's), so it is written for the agent.
+  description: >-
+    Draws a picture on the Note 4 screen beside your spoken answer: bars, a
+    line, a list or one big number. Call it, without being asked, every time
+    your answer holds numbers or several items: the weather, even for one day
+    (number: the high, then the low, rain and wind as small figures), a
+    forecast for several days or hours, prices or readings over time, a
+    schedule or agenda, a recipe or steps, a comparison, or one key figure
+    with its context. Call it before you answer; then keep the spoken answer
+    short and do not read out every value, the screen shows them. Skip it
+    for yes/no answers and small talk.
+    The device does the layout.
+    (Setup: create a script from this blueprint, leave its description empty
+    and expose it to Assist; the agent needs control of Home Assistant.)
+  domain: script
+  author: Michał Zaniewicz
+  source_url: https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/blueprints/script/note4_visual.yaml
+  homeassistant:
+    min_version: "2025.8.0"
+  input:
+    device_names:
+      name: Device names
+      description: >-
+        The ESPHome `name` of each Note 4, dashes turned into underscores
+        (`note4-va` becomes `note4_va`).
+      default: [note4_va]
+      selector:
+        text:
+          multiple: true
+    only_when_asked_here:
+      name: Only for questions asked to the Note
+      description: >-
+        On: a Note draws the picture only when the question was asked to it,
+        not when you talk to your phone or another speaker that uses the same
+        agent. Off: a picture from a question asked anywhere is shown (with a
+        single Note). With several Notes it is always on.
+      default: true
+      selector:
+        boolean: {}
+
+mode: queued
+max: 3
+max_exceeded: silent
+
+fields:
+  kind:
+    name: Kind
+    description: >-
+      "bars" = one value per label, up to 12 (labels short, like "Mon" or
+      "14:00"); "line" = many values in order, up to 48; "list" = up to 7
+      rows of label and text (label = a time or short tag; leave all labels
+      empty for numbered steps); "number" = values[0] big with labels[0]
+      saying what it is, plus up to 3 more small figures (with their own unit
+      in the value when it is not the big number's, e.g. "2 mm", "15 km/h").
+    required: true
+    selector:
+      select:
+        options: [bars, line, list, number]
+  title:
+    name: Title
+    description: A short headline in the user's language, 2 to 5 words, e.g. "Warsaw this week".
+    required: true
+    selector:
+      text: {}
+  labels:
+    name: Labels
+    description: >-
+      One per value, in the same order: day names, hours, list tags or the
+      big number's caption. As short as possible.
+    required: false
+    selector:
+      text:
+        multiple: true
+  values:
+    name: Values
+    description: >-
+      The values, in the same order as the labels. For bars, line and the big
+      number plain numbers written with digits ("-3", "12.5"), without the
+      unit; for a list the text of each row.
+    required: true
+    selector:
+      text:
+        multiple: true
+  unit:
+    name: Unit
+    description: The unit of the values, if any, e.g. "°C", "%", "zł", "km", "kWh". Empty for a list.
+    required: false
+    selector:
+      text: {}
+
+sequence:
+  - variables:
+      devices: !input device_names
+      only_here: !input only_when_asked_here
+      # Agents sometimes send one string where a list is expected.
+      label_list: >-
+        {% set v = labels | default([]) %}
+        {{ (v if v is list else ([v] if v else [])) | map('string') | list }}
+      value_list: >-
+        {% set v = values | default([]) %}
+        {{ (v if v is list else ([v] if v else [])) | map('string') | list }}
+  - repeat:
+      for_each: "{{ devices }}"
+      sequence:
+        - action: "esphome.{{ repeat.item }}_show_visual"
+          continue_on_error: true
+          data:
+            kind: "{{ kind | default('list') }}"
+            title: "{{ title | default('') }}"
+            labels: "{{ label_list }}"
+            values: "{{ value_list }}"
+            unit: "{{ unit | default('') }}"
+            conversation_only: "{{ only_here or devices | count > 1 }}"

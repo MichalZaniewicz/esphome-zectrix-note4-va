@@ -444,7 +444,43 @@ int steps_strip(Display &d, Font *f, const Model &m, int x, int y, int cy, bool 
   return x;
 }
 
+// With a picture (Model::visual) the answer keeps to the upper half: no size
+// above VISUAL_MAX_SIZE, and only the lines that end above the picture.
+static const int VISUAL_MAX_SIZE = 26;
+
+static bool fit_above_visual(AnswerType &t) {
+  const int limit = Model::Visual::TOP - 8 - t.size / 4;  // the last line's descenders
+  if (t.size > VISUAL_MAX_SIZE || t.base > limit)
+    return false;
+  t.lines = std::min(t.lines, (limit - t.base) / std::max(1, t.pitch) + 1);
+  return t.lines >= 1;
+}
+
 AnswerType pick_answer_type(const Model &m, const AnswerType *types, int n, int w) {
+  if (!m.visual.kind.empty()) {
+    // The largest size that fits whole in the upper half, else the smallest
+    // that fits at all, cut to its lines.
+    AnswerType last{};
+    bool have_last = false;
+    for (int k = 0; k < n; k++) {
+      AnswerType t = types[k];
+      if (t.font == nullptr || !fit_above_visual(t))
+        continue;
+      const auto lines = wrap(t.font, m.answer, w);
+      bool fits = (int) lines.size() <= t.lines;
+      for (const auto &l : lines)
+        fits = fits && measure(t.font, l) <= w;
+      if (fits)
+        return t;
+      last = t;
+      have_last = true;
+    }
+    if (have_last)
+      return last;
+    AnswerType t = types[n - 1];
+    t.lines = 1;
+    return t;
+  }
   for (int k = 0; k < n - 1; k++) {
     const AnswerType &t = types[k];
     if (t.font == nullptr)

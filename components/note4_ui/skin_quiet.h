@@ -29,7 +29,7 @@ class QuietSkin : public Skin {
 
  protected:
   void idle_(Display &d, const Model &m);
-  void now_col_(Display &d, const Model &m);
+  void now_line_(Display &d, const Model &m);
   void listen_(Display &d, const Model &m);
   void think_(Display &d, const Model &m);
   void answer_(Display &d, const Model &m);

@@ -18,6 +18,7 @@ components/
   zectrix_epd/             e-paper display platform (SSD2683), ported from Zectrix's driver
   note4_ui/                UI model, refresh policy, skins, shared pages, string tables
 blueprints/automation/     the four Home Assistant blueprints
+blueprints/script/         the conversation agent's tool for pictures with the answer
 ci/local.yaml              builds everything from the working tree (used by CI)
 .github/workflows/build.yml  validates and compiles ci/local.yaml (pushes to main, pull requests)
 docs/                      these pages, HARDWARE.md, media

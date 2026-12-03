@@ -279,6 +279,9 @@ substitutions:
   # How long the question and answer stay up after the reply: enough to read
   # it again, not so long that the page of the day seems stuck (60 s was).
   ui_return_idle: 20s
+  # An answer with a picture (show_visual) stays this much longer: a chart is
+  # read after the voice has finished, not while it speaks.
+  visual_extra_idle: 40s
   # The tomorrow-forecast screen goes back to the page of the day by itself,
   # because the clock lives there and an e-paper left on the forecast looks
   # exactly as alive as one that is.
@@ -376,6 +379,7 @@ esphome:
             id(ui).set_page_fonts(id(page_clock), id(page_title), id(page_time), id(page_body), id(page_small),
                                   id(page_label));
             id(ui).set_page_value_font(id(page_value));
+            id(ui).set_page_big_font(id(page_big));
             auto &m = id(ui).model();
             m.room = "${room}";
     # Apply the restored mic gain. The template number restores its value and
@@ -677,6 +681,67 @@ api:
             }
             if (changed && id(ui).screen() == note4_ui::Screen::HOME) id(ui).changed(false);
 
+    # A picture for the spoken answer, laid out by the device (visual.cpp):
+    #   bars   - one value per label ("Mon" 4, "Tue" 7 ...): days, hours, prices
+    #   line   - the same as a trend, for many points
+    #   list   - label and text per row ("8:00" "Maths"), or numbered steps
+    #            when the labels are left empty
+    #   number - one big value (values[0]) with what it is (labels[0]), up to
+    #            three more as small figures underneath
+    # `unit` follows the values ("°C", "%") or stands beside the title ("zł").
+    # Meant to be called by the conversation agent as a tool, through a script
+    # (blueprints/script/note4_visual.yaml), while it works on the answer: the
+    # picture then waits for the answer and is drawn with it. Outside a
+    # conversation it is shown at once, unless `conversation_only`: the
+    # blueprint sets it by default, so that a question asked to the phone or
+    # another speaker using the same agent does not draw here, and always when
+    # one script serves several devices.
+    - action: show_visual
+      variables:
+        kind: string
+        title: string
+        labels: string[]
+        values: string[]
+        unit: string
+        conversation_only: bool
+      then:
+        - lambda: |-
+            using note4_ui::Screen;
+            const std::string k(kind);
+            if (k != "bars" && k != "line" && k != "list" && k != "number") {
+              ESP_LOGW("ui", "show_visual: unknown kind \"%s\" (bars, line, list, number)", k.c_str());
+              return;
+            }
+            const bool talking = id(va).is_running() || id(tts_reply_active);
+            if (!talking && conversation_only) return;
+            auto &m = id(ui).model();
+            m.visual.kind = k;
+            m.visual.title = std::string(title);
+            m.visual.unit = std::string(unit);
+            m.visual.labels.clear();
+            m.visual.values.clear();
+            for (size_t i = 0; i < labels.size() && i < 48; i++) m.visual.labels.push_back(std::string(labels[i]));
+            for (size_t i = 0; i < values.size() && i < 48; i++) m.visual.values.push_back(std::string(values[i]));
+            ESP_LOGI("ui", "Visual: %s, %u value(s)%s", k.c_str(), (unsigned) m.visual.values.size(),
+                     talking ? ", with the answer" : "");
+            if (talking) {
+              // Normally the answer is still to come (ui_answer draws both);
+              // an agent that calls the tool late finds it on screen.
+              if (id(ui).screen() == Screen::ANSWER) id(ui).changed(false);
+              return;
+            }
+            m.question.clear();
+            m.answer.clear();
+            m.facts.clear();
+            m.answer_words_shown = -1;
+            m.pipeline_step = 3;
+            id(ui).show(Screen::ANSWER);
+        - if:
+            condition:
+              lambda: return id(ui).screen() == note4_ui::Screen::ANSWER && !id(va).is_running() && !id(tts_reply_active);
+            then:
+              - script.execute: ui_idle_later
+
     # idle / agenda / weather / home / night / timer. For an automation, or for
     # Assist via a script exposed to it.
     - action: show_screen
@@ -797,6 +862,12 @@ font:
     size: 34
     bpp: 4
     glyphs: ["0123456789-+"]
+  # A picture answer's one big number (visual.cpp), with what such numbers carry.
+  - id: page_big
+    file: "gfonts://Inter Tight@600"
+    size: 72
+    bpp: 4
+    glyphs: ["0123456789,.-+%:"]
 
 display:
   - platform: zectrix_epd
@@ -1529,6 +1600,7 @@ script:
           m.question.clear();
           m.answer.clear();
           m.facts.clear();
+          m.visual = {};
           m.answer_words_shown = -1;
           m.pipeline_step = 0;
           m.listen_seconds = 0;
@@ -1643,6 +1715,11 @@ script:
     mode: restart
     then:
       - delay: ${ui_return_idle}
+      - if:
+          condition:
+            lambda: return !id(ui).model().visual.kind.empty();
+          then:
+            - delay: ${visual_extra_idle}
       - if:
           condition:
             and:
