@@ -340,9 +340,14 @@ actions:
             response_variable: agenda
           - variables:
               context: >-
+                {#- Only what starts on that day: an event from the evening
+                    before that runs past midnight overlaps the window too,
+                    and with its start time alone the AI took last night's
+                    party for tonight's. -#}
+                {%- set day_start = today_at('00:00') + timedelta(days=ahead | int) -%}
                 {%- set ns = namespace(l=[]) -%}
                 {%- for cal, data in agenda.items() -%}
-                  {%- for e in data.events -%}
+                  {%- for e in data.events if 'T' not in e.start or as_datetime(e.start) >= day_start -%}
                     {%- set when = as_local(as_datetime(e.start)).strftime('%H:%M') if 'T' in e.start else 'all day' -%}
                     {%- set ns.l = ns.l + [when ~ ' ' ~ e.summary] -%}
                   {%- endfor -%}
