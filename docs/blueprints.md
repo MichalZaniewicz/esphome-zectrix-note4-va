@@ -173,7 +173,7 @@ the screen until someone presses OK.
 | `icon` | A Material Design Icons name, as Home Assistant writes it, with or without `mdi:`. The Note 4 carries 46 (below); any other shows the bullhorn. |
 | `style` | `note` (default), `important` (a heavy frame and a black bar), `urgent` (the whole screen in negative), `joy` (confetti, for good news). |
 | `sender` | Optional, signed under it: "Mum", "The house". |
-| `speak` | On by default: also say it out loud. |
+| `speak` | On by default: also say it out loud, the title then the message (only the message when it already contains the title). |
 
 ```yaml
 action: script.note_4_announcement   # the script you created
