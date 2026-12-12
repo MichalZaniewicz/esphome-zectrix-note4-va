@@ -65,7 +65,7 @@ https://github.com/user-attachments/assets/739e57ce-5302-49bd-9ff6-e4ff90930f4c
 ## How it works
 
 <div align="center">
-<img src="docs/media/how-it-works.webp" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; four blueprints feed the forecast, events, the Now card and the house" width="100%">
+<img src="docs/media/how-it-works.webp" alt="How it works: your voice goes to the Note 4, Home Assistant Assist answers, the answer is typed on paper; blueprints feed the forecast, events, the Now card, the house and a picture with the answer" width="100%">
 </div>
 
 The wake word runs on the device. Your question goes to the Home Assistant Assist
@@ -85,6 +85,10 @@ house one button away.
 <tr>
 <td width="50%" align="center"><img src="docs/media/conversation.webp" alt="A conversation: wake word, live waveform, thinking, the answer typed while it is spoken" width="100%"><br><b>A conversation</b><br><sub>"Alexa" → live waveform → what it heard and each Assist step → the answer typed while it is spoken.</sub></td>
 <td width="50%" align="center"><img src="docs/media/now-card.webp" alt="The Now card: a day brief, a window left open, a water-leak alarm in negative" width="100%"><br><b>The "Now" card</b><br><sub>One thing that matters right now: a day brief, a window left open, or an alarm drawn in negative.</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/media/visual.webp" alt="Pictures with the answer: bars for the week's rain, a line for today's temperature, a list, one big figure" width="100%"><br><b>A picture with the answer</b><br><sub>Your LLM agent sends the values; the device draws bars, a line, a list or one big figure.</sub></td>
+<td width="50%" align="center"><img src="docs/media/setup.webp" alt="Setup on the device: language, room, listening on battery, look" width="100%"><br><b>Set up on its own screen</b><br><sub>After the browser install: language, room, listening on battery and the look, with the button.</sub></td>
 </tr>
 </table>
 

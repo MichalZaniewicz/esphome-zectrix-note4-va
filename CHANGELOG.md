@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Media for 1.0 (2026-12-12)
+- **New loops in the README**, captured from the panel with sample data: the first-run setup on the device's own screen (`docs/media/setup.webp`) and pictures with the answer (`docs/media/visual.webp`).
+- **How it works** (`docs/media/how-it-works.webp`) now shows five blueprints, including the picture tool, and the `show_visual` action.
+- **The video** gained two chapters, pictures with the answer and installing from the browser, and its ending now names version 1.0 and battery life.
+
 ## [1.0.0] - 2026-12-12
 
 First release. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
