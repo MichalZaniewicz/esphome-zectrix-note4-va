@@ -67,19 +67,20 @@
   .replay { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a3a; background: transparent; color: #bdb9b0; font-size: 13px; }
 
   /* What the panel draws, in the device's own terms (400 x 300 px) */
-  .ob { position: absolute; inset: 0; padding: 4cqw 4.5cqw 3.6cqw; display: flex; flex-direction: column; font-weight: 500; }
-  .ob .strip { display: flex; gap: 3.2cqw; font-size: 2.6cqw; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .ob { position: absolute; inset: 0; padding: 2.8cqw 4.5cqw 2.2cqw; display: flex; flex-direction: column; font-weight: 500; }
+  .ob .strip { flex: none; line-height: 1.2; display: flex; gap: 3.2cqw; font-size: 2.6cqw; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; white-space: nowrap; overflow: hidden; }
   .ob .strip span { display: inline-flex; align-items: center; gap: 1cqw; }
   .ob .strip i { width: 2cqw; height: 2cqw; border-radius: 50%; border: .35cqw solid currentColor; display: inline-block; }
   .ob .strip i.on { background: currentColor; }
   .ob .strip i.done { border: 0; width: 2.4cqw; height: 2.4cqw; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.5l2.6 2.6L9 2' fill='none' stroke='%231a1a1a' stroke-width='2'/%3E%3C/svg%3E"); }
-  .ob .rule { height: .6cqw; background: var(--panel-ink); margin: 2.2cqw 0 3cqw; flex: none; }
-  .ob .q { margin: 0 0 2.4cqw; font-size: 5.4cqw; font-weight: 700; line-height: 1.12; }
-  .ob .opts { display: flex; flex-direction: column; gap: .3cqw; }
-  .ob .opt { padding: .9cqw 2cqw; border-radius: 1cqw; font-size: 4.2cqw; line-height: 1.2; }
+  .ob .rule { height: .5cqw; background: var(--panel-ink); margin: 2.1cqw 0 2cqw; flex: none; }
+  .ob .q { flex: none; margin: 0 0 1.6cqw; font-size: 5.6cqw; font-weight: 700; line-height: 1.25; }
+  .ob .opts { flex: 1 1 auto; min-height: 0; overflow: hidden; margin: 0 -1.5cqw; display: flex; flex-direction: column; }
+  .ob .opt { flex: none; padding: 0 2.5cqw; border-radius: 1cqw; font-size: 4.25cqw; line-height: 6.75cqw; }
+  .ob .opt:has(small) { padding: 1cqw 2.5cqw; line-height: 1.2; }
   .ob .opt small { display: block; font-size: 3cqw; font-weight: 400; }
   .ob .opt.sel { background: var(--panel-ink); color: #f0eee8; }
-  .ob .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 2.7cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; }
+  .ob .foot { flex: none; margin-top: auto; padding-top: 1cqw; display: flex; justify-content: space-between; align-items: center; font-size: 2.7cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; }
   .ob .cap { background: var(--panel-ink); color: #f0eee8; padding: .2cqw 1cqw; border-radius: .6cqw; letter-spacing: 0; margin-right: 1.6cqw; }
   .ob .hello { margin: 0; font-size: 7.4cqw; font-weight: 700; }
   .ob .who { margin: 1cqw 0 3cqw; font-size: 4.6cqw; }
