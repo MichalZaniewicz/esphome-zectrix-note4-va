@@ -6,6 +6,9 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### Battery life measured (2026-12-12)
+One full charge with **Battery saver** and **Sleep at night** on, 1 to 6 December 2026: 98 % to 6 % in 113 hours of ordinary use plus some development, so about 4.5 to 5 days, against about a day always listening. Days cost 0.5 to 1.1 % an hour, a deep-sleep night 0 to 2 %; the codec rail held on through deep sleep is not worth cutting. README and `docs/power.md` updated.
+
 ### Deep sleep at night (2026-12-02)
 A **Sleep at night** switch (off by default): on battery, through the night hours, the chip goes into deep sleep instead of idling, and the e-paper keeps the night page without power. Tested on the device: asleep, woken by OK, and woken by the RTC alarm on the minute.
 - **What wakes it**: the PCF8563 alarm at `night_end` (INT on GPIO5), OK or DOWN (two minutes awake, then asleep again), USB plugged in (stays up), and a backup timer 10 minutes after the alarm. No boot chime after a night wake.
