@@ -102,12 +102,8 @@ jobs:
           json.dump(manifest, open("_site/manifest.json", "w"), indent=2)
           print(json.dumps(manifest, indent=2))
           EOF
-          # The configurator: from main once it is there, else from its branch.
-          if [ -d docs/wizard ]; then
-            cp -r docs/wizard _site/wizard
-          elif git fetch --depth 1 origin setup-wizard; then
-            git archive FETCH_HEAD docs/wizard | tar -x -C _site --strip-components=1
-          fi
+          # The configurator, beside the install page.
+          cp -r docs/wizard _site/wizard
           ls -la _site _site/firmware
 
       - uses: actions/upload-pages-artifact@v3
