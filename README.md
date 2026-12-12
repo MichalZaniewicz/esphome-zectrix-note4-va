@@ -9,6 +9,10 @@
 A Home Assistant voice satellite for the Zectrix Note 4 e-paper device:<br>
 an on-device wake word, the full Assist pipeline, and a page of the day that stays on the screen without power.
 
+[![Install from the browser](https://img.shields.io/badge/INSTALL%20FROM%20THE%20BROWSER-F08A4B?style=for-the-badge&logo=googlechrome&logoColor=white)](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/)
+
+<sub>A USB-C cable and Chrome or Edge, nothing to build. The Note 4 asks for its language, room and look on its own screen.</sub>
+
 [![Build](https://img.shields.io/github/actions/workflow/status/MichalZaniewicz/esphome-zectrix-note4-va/build.yml?branch=main&style=flat-square&label=build&logo=github)](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/actions)
 [![Status: work in progress](https://img.shields.io/badge/status-work%20in%20progress-e8501b?style=flat-square)](#roadmap)
 [![ESPHome 2026.7+](https://img.shields.io/badge/ESPHome-2026.7%2B-000000?style=flat-square&logo=esphome&logoColor=white)](https://esphome.io)
@@ -17,7 +21,7 @@ an on-device wake word, the full Assist pipeline, and a page of the day that sta
 [![Languages: 6](https://img.shields.io/badge/screen%20languages-6-555555?style=flat-square)](#six-languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)](LICENSE)
 
-[**Video**](#video) · [**How it works**](#how-it-works) · [**Screens**](#see-it-in-motion) · [**Skins**](#nine-skins) · [**Blueprints**](#home-assistant-blueprints) · [**Quick start**](#quick-start) · [**Docs**](docs/README.md) · [**Roadmap**](#roadmap)
+[**Video**](#video) · [**How it works**](#how-it-works) · [**Screens**](#see-it-in-motion) · [**Skins**](#nine-skins) · [**Blueprints**](#home-assistant-blueprints) · [**Install**](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/) · [**Quick start**](#quick-start) · [**Docs**](docs/README.md) · [**Roadmap**](#roadmap)
 
 </div>
 
