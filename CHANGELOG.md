@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
+## [1.0.0] - 2026-12-12
+
+First release. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
