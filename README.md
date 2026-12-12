@@ -14,7 +14,7 @@ an on-device wake word, the full Assist pipeline, and a page of the day that sta
 <sub>A USB-C cable and Chrome or Edge, nothing to build. The Note 4 asks for its language, room and look on its own screen.</sub>
 
 [![Build](https://img.shields.io/github/actions/workflow/status/MichalZaniewicz/esphome-zectrix-note4-va/build.yml?branch=main&style=flat-square&label=build&logo=github)](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/actions)
-[![Status: work in progress](https://img.shields.io/badge/status-work%20in%20progress-e8501b?style=flat-square)](#roadmap)
+[![Release](https://img.shields.io/github/v/release/MichalZaniewicz/esphome-zectrix-note4-va?style=flat-square&label=release&color=2e7d32)](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/releases/latest)
 [![ESPHome 2026.7+](https://img.shields.io/badge/ESPHome-2026.7%2B-000000?style=flat-square&logo=esphome&logoColor=white)](https://esphome.io)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Assist-18BCF2?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/voice_control/)
 [![Skins: 9](https://img.shields.io/badge/skins-9-555555?style=flat-square)](#nine-skins)
@@ -26,11 +26,12 @@ an on-device wake word, the full Assist pipeline, and a page of the day that sta
 </div>
 
 > [!NOTE]
-> **Work in progress, running on the device.** The firmware has run on a Note 4
-> since 29 November 2026. Everything on this page works and was tested there:
-> the wake word and Assist conversations, every screen, all nine skins, the four
-> blueprints, timers and the battery saver. Every screen shown here is a real
-> frame captured from the panel. Expect changes before a first release.
+> **Version 1.0.0 is out.** The firmware has run on a Note 4 since 29 November
+> 2026, and everything on this page works and was tested there: the wake word
+> and Assist conversations, every screen, all nine skins, the blueprints, timers
+> and the battery saver. Every screen shown here is a real frame captured from
+> the panel. [Install it from the browser](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/),
+> or build your own config.
 
 > [!TIP]
 > ⭐ **Like where this is going?** A star is real motivation to keep it going.
@@ -280,8 +281,8 @@ The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esp
 - [x] Pictures with the answer: the LLM agent draws bars, lines, lists and numbers
 - [x] Battery saver with light sleep, fewer full refreshes
 - [x] Battery life over a full charge, measured: about five days with the battery saver and deep sleep at night
-- [ ] A setup wizard that writes the config and the automations
-- [ ] First release
+- [x] Install from the browser, then set up on the device's own screen; a [configurator](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/wizard/) for a config of your own
+- [x] First release: [1.0.0](https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/releases/tag/v1.0.0)
 
 ## Reference
 
