@@ -1,0 +1,125 @@
+name: Install page
+
+# Builds the ready-made firmware (firmware/note4.yaml) and publishes it with the
+# install page (site/) on GitHub Pages. ESP Web Tools on the page flashes the
+# factory image over USB; the firmware's Firmware update entity reads the same
+# manifest.json and offers the OTA image to devices already installed.
+#
+# The configurator (docs/wizard) is published beside it, at /wizard/.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "base/**"
+      - "components/**"
+      - "firmware/**"
+      - "site/**"
+      - "docs/wizard/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ESPHome
+        run: pip install esphome
+
+      # The version changes only when the firmware does, so a change to the
+      # page alone does not offer devices an update.
+      - name: Version
+        id: version
+        run: |
+          v=$(git log -1 --date=format:%Y.%m.%d --format=%cd-%h -- base components firmware)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Firmware version: $v"
+
+      - name: Placeholder secrets
+        run: cp secrets.example.yaml firmware/secrets.yaml
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('base/core.yaml') }}
+          restore-keys: platformio-${{ runner.os }}-
+
+      - name: Compile
+        run: esphome -s firmware_version "${{ steps.version.outputs.version }}" compile firmware/note4.yaml
+
+      - name: Assemble the site
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p _site/firmware
+          cp -r site/. _site/
+          touch _site/.nojekyll
+          build=firmware/.esphome/build/note4
+          factory=$(ls $build/build/firmware.factory.bin $build/.pioenvs/note4/firmware.factory.bin 2>/dev/null | head -1)
+          ota=$(ls $build/build/firmware.ota.bin $build/.pioenvs/note4/firmware.ota.bin 2>/dev/null | head -1)
+          cp "$factory" _site/firmware/note4.factory.bin
+          cp "$ota" _site/firmware/note4.ota.bin
+          python3 - <<'EOF'
+          import hashlib, json, os
+          ota = "_site/firmware/note4.ota.bin"
+          md5 = hashlib.md5(open(ota, "rb").read()).hexdigest()
+          version = os.environ["VERSION"]
+          manifest = {
+              "name": "Note 4 voice assistant",
+              "version": version,
+              "home_assistant_domain": "esphome",
+              "new_install_prompt_erase": True,
+              "new_install_improv_wait_time": 20,
+              "builds": [{
+                  "chipFamily": "ESP32-S3",
+                  "parts": [{"path": "firmware/note4.factory.bin", "offset": 0}],
+                  "ota": {
+                      "path": "firmware/note4.ota.bin",
+                      "md5": md5,
+                      "summary": f"Note 4 voice assistant {version}",
+                      "release_url": "https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/CHANGELOG.md",
+                  },
+              }],
+          }
+          json.dump(manifest, open("_site/manifest.json", "w"), indent=2)
+          print(json.dumps(manifest, indent=2))
+          EOF
+          # The configurator: from main once it is there, else from its branch.
+          if [ -d docs/wizard ]; then
+            cp -r docs/wizard _site/wizard
+          elif git fetch --depth 1 origin setup-wizard; then
+            git archive FETCH_HEAD docs/wizard | tar -x -C _site --strip-components=1
+          fi
+          ls -la _site _site/firmware
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

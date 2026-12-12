@@ -33,12 +33,15 @@ substitutions:
   timer_finished_sound_file: ../base/sounds/timer_finished.flac
   wake_sound_file: ../base/sounds/wake.wav
   boot_sound_file: ../base/sounds/boot.mp3
+  # The install page's workflow sets it to the build's date and commit; the
+  # Firmware update entity compares it with the page's manifest.
+  firmware_version: "dev"
 
 esphome:
   name_add_mac_suffix: true
   project:
     name: michalzaniewicz.note4-va
-    version: "0.1.0"
+    version: "${firmware_version}"
 
 dashboard_import:
   package_import_url: github://MichalZaniewicz/esphome-zectrix-note4-va/note4-va.yaml@main
@@ -46,6 +49,18 @@ dashboard_import:
 
 # Wi-Fi over the USB cable, from the install page.
 improv_serial:
+
+# Updates from the install page: a Firmware update entity in Home Assistant
+# offers each new build of this image, and installs it over Wi-Fi.
+http_request:
+
+ota:
+  - platform: http_request
+
+update:
+  - platform: http_request
+    name: Firmware
+    source: https://michalzaniewicz.github.io/esphome-zectrix-note4-va/manifest.json
 
 # No network built in; the core's `ap:` and captive portal stay as the way in
 # without a cable.

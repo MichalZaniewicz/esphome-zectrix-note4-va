@@ -6,6 +6,11 @@ First version. **Running on hardware since 2026-11-29**: boots, joins Wi-Fi and
 Home Assistant, wake word, STT, TTS and AEC work, all eight skins render. See
 "Bring-up" below for what that took.
 
+### The install page (2026-12-12)
+The second part of the new installer: a page on GitHub Pages (`site/`) that puts the ready-made firmware on a Note 4 from Chrome or Edge, with ESP Web Tools, and sends it Wi-Fi over the cable (Improv). Beside the steps, a picture of the device to try its setup on, with its own texts in all six languages and the real page of the day in every skin. Then the Home Assistant step, with every blueprint one click away.
+- **`.github/workflows/pages.yml`** builds `firmware/note4.yaml` on every firmware change on `main` and publishes the page, the factory and OTA images and `manifest.json`. The configurator is published beside it, at `/wizard/`.
+- **Updates from Home Assistant**: the ready-made firmware has a **Firmware** update entity (`update: http_request`) that reads the same manifest; the version is the date and commit of the last firmware change.
+
 ### One firmware for every Note 4, set up on its own screen (2026-12-12)
 The first part of the new installer: a ready-made image (`firmware/note4.yaml`, built by CI as an artifact) that the install page will flash from the browser. Nothing in it is anybody's own, so the device asks the rest itself. Tested on the device in Polish and German.
 - **First-run setup on the screen** (`components/note4_ui/onboard.cpp`, `Screen::SETUP`): the screen language (each in itself, and the whole screen turns into the highlighted one), the room, whether to listen for the wake word on battery (with the battery life each way), and the look (the real page of the day in every skin, with a sample day where Home Assistant has sent nothing yet). UP / DOWN choose, OK confirms. Moving the highlight is a partial refresh, no flash. The last screen says how Home Assistant finds the device, or how to get it on Wi-Fi, and its name for the blueprints. Until it is done no other screen can take over. Six languages.

@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the Note 4 voice assistant</title>
+<meta name="description" content="Put the ESPHome voice assistant on a Zectrix Note 4 from the browser. The device asks the rest on its own screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root {
+    --bg: #161616; --card: #1f1f1f; --line: #333; --ink: #eceae4; --soft: #d4d1ca; --muted: #a8a49b;
+    --accent: #f08a4b; --on-accent: #161616; --link: #f0a070; --link-hover: #ffc49c;
+    --panel: #e3e1db; --panel-ink: #1a1a1a; --body: #f4f3f0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--link); }
+  a:hover { color: var(--link-hover); }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 40px 56px; display: flex; flex-direction: column; gap: 32px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 18px; }
+  .brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  nav { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; }
+  h1 { margin: 0; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; letter-spacing: -0.01em; max-width: 18ch; }
+  .lede { margin: 12px 0 0; color: var(--soft); font-size: 17px; max-width: 56ch; }
+  .cols { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+  .steps { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 22px 20px; display: flex; flex-direction: column; gap: 10px; counter-increment: step; }
+  .step h2 { margin: 0; display: flex; align-items: center; gap: 14px; font-size: 17px; font-weight: 600; }
+  .step h2::before { content: counter(step); width: 28px; height: 28px; border-radius: 50%; background: #2a2a2a; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
+  .step.first h2::before { background: var(--accent); color: var(--on-accent); }
+  .step h2 small { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .step .body { padding-left: 42px; display: flex; flex-direction: column; gap: 10px; }
+  .step p { margin: 0; color: var(--soft); }
+  .step ul { margin: 0; padding-left: 18px; color: var(--soft); }
+  .step li + li { margin-top: 4px; }
+  .note { color: var(--muted) !important; font-size: 13.5px; }
+  .install-btn { align-self: flex-start; min-height: 50px; padding: 0 24px; border-radius: 14px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; }
+  .install-btn:hover { filter: brightness(1.06); }
+  .warn { border: 1px solid #5a3a28; background: #2a1d16; color: #f3d2bd; border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .bps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bps a { min-height: 46px; border-radius: 12px; border: 1px solid #3a3a3a; color: var(--ink); text-decoration: none; display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; font-size: 14px; }
+  .bps a span { color: var(--muted); font-size: 12px; }
+  .bps a:hover { border-color: var(--accent); }
+  .ghost { align-self: flex-start; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #3a3a3a; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; font-size: 14px; }
+  .ghost:hover { border-color: var(--accent); color: var(--ink); }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; background: #2a2a2a; padding: 1px 5px; border-radius: 5px; }
+
+  /* The device */
+  .device-col { flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; position: sticky; top: 24px; }
+  .device { width: 100%; max-width: 540px; display: flex; align-items: center; }
+  .shell { flex: 1; background: var(--body); border-radius: 40px; padding: 30px 30px 74px; box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 -6px 0 #dcdad5; position: relative; }
+  .screen { background: var(--panel); border-radius: 5px; aspect-ratio: 4 / 3; box-shadow: inset 0 2px 6px rgba(0,0,0,.18); overflow: hidden; position: relative; color: var(--panel-ink); container-type: inline-size; }
+  .grille { position: absolute; left: 40px; bottom: 26px; width: 70px; height: 22px; background-image: radial-gradient(#bdbab3 2px, transparent 2.5px); background-size: 10px 10px; }
+  .key-ok { position: absolute; right: 36px; bottom: 15px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: #f9f8f6; box-shadow: 0 2px 6px rgba(0,0,0,.2), inset 0 0 0 2px #e2e0db; }
+  .key-ok:active { box-shadow: inset 0 2px 6px rgba(0,0,0,.25); }
+  .side { display: flex; flex-direction: column; gap: 10px; margin-left: -4px; }
+  .side button { width: 16px; height: 54px; border: 0; border-radius: 0 6px 6px 0; background: #dcdad5; }
+  .side button:active { background: #c9c7c1; }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; text-align: center; max-width: 46ch; }
+  .replay { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a3a; background: transparent; color: #bdb9b0; font-size: 13px; }
+
+  /* What the panel draws, in the device's own terms (400 x 300 px) */
+  .ob { position: absolute; inset: 0; padding: 4cqw 4.5cqw 3.6cqw; display: flex; flex-direction: column; font-weight: 500; }
+  .ob .strip { display: flex; gap: 3.2cqw; font-size: 2.6cqw; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .ob .strip span { display: inline-flex; align-items: center; gap: 1cqw; }
+  .ob .strip i { width: 2cqw; height: 2cqw; border-radius: 50%; border: .35cqw solid currentColor; display: inline-block; }
+  .ob .strip i.on { background: currentColor; }
+  .ob .strip i.done { border: 0; width: 2.4cqw; height: 2.4cqw; background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5.5l2.6 2.6L9 2' fill='none' stroke='%231a1a1a' stroke-width='2'/%3E%3C/svg%3E"); }
+  .ob .rule { height: .6cqw; background: var(--panel-ink); margin: 2.2cqw 0 3cqw; flex: none; }
+  .ob .q { margin: 0 0 2.4cqw; font-size: 5.4cqw; font-weight: 700; line-height: 1.12; }
+  .ob .opts { display: flex; flex-direction: column; gap: .3cqw; }
+  .ob .opt { padding: .9cqw 2cqw; border-radius: 1cqw; font-size: 4.2cqw; line-height: 1.2; }
+  .ob .opt small { display: block; font-size: 3cqw; font-weight: 400; }
+  .ob .opt.sel { background: var(--panel-ink); color: #f0eee8; }
+  .ob .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 2.7cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; }
+  .ob .cap { background: var(--panel-ink); color: #f0eee8; padding: .2cqw 1cqw; border-radius: .6cqw; letter-spacing: 0; margin-right: 1.6cqw; }
+  .ob .hello { margin: 0; font-size: 7.4cqw; font-weight: 700; }
+  .ob .who { margin: 1cqw 0 3cqw; font-size: 4.6cqw; }
+  .ob .msg { margin: 0 0 2cqw; font-size: 3.7cqw; line-height: 1.4; }
+  .look img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .look .bar { position: absolute; left: 0; right: 0; bottom: 0; background: var(--panel-ink); color: #f0eee8; font-size: 3cqw; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: 1.6cqw 3cqw; display: flex; justify-content: space-between; }
+
+  footer { border-top: 1px solid #2a2a2a; padding-top: 20px; color: var(--muted); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 20px 18px 40px; }
+    .step .body { padding-left: 0; }
+    .device-col { position: static; order: -1; }
+    .shell { border-radius: 28px; padding: 18px 18px 58px; }
+    .bps { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ob, .look img { animation: ink .18s steps(2, end); }
+    @keyframes ink { from { filter: invert(1); } to { filter: none; } }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand"><i aria-hidden="true"></i>Note 4 · install</span>
+    <nav>
+      <a href="wizard/">Build it yourself in ESPHome</a>
+      <a href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va">GitHub</a>
+      <a href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/wiki">Docs</a>
+    </nav>
+  </header>
+
+  <div>
+    <h1>A voice assistant for your Zectrix Note 4.</h1>
+    <p class="lede">Install it from this page over a USB cable. After that the Note 4 asks the rest on its own screen: language, room, how it listens, and how it looks.</p>
+  </div>
+
+  <div class="cols">
+    <ol class="steps">
+      <li class="step first">
+        <h2>Plug in and install <small id="version"></small></h2>
+        <div class="body">
+          <p>Connect the Note 4 to this computer with a USB-C cable that carries data, then press the button. Chrome or Edge on a computer.</p>
+          <esp-web-install-button manifest="manifest.json">
+            <button slot="activate" class="install-btn" type="button">Connect and install</button>
+            <p slot="unsupported" class="warn">This browser can’t talk to USB devices. Open the page in Chrome or Edge on a computer (not on a phone).</p>
+            <p slot="not-allowed" class="warn">The installer only works over https. Open the page from its GitHub Pages address.</p>
+          </esp-web-install-button>
+          <p class="note">Coming from the factory firmware? Choose to erase the device when asked, and if you may want it back, <a href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/docs/installation.md#back-up-the-factory-firmware-first">save a copy of it first</a>. Port not listed? Try another cable or USB port.</p>
+        </div>
+      </li>
+
+      <li class="step">
+        <h2>Wi-Fi</h2>
+        <div class="body">
+          <p>When the install is done, the same window asks for your network. The name and password go to the Note 4 over the cable.</p>
+          <p class="note">A 2.4 GHz network: the Note 4 has no 5 GHz radio. Without the cable, it opens its own network after a minute, named after the device (<code>note4-</code> and six letters and digits); join it and pick your Wi-Fi there.</p>
+        </div>
+      </li>
+
+      <li class="step">
+        <h2>The Note 4 takes over</h2>
+        <div class="body">
+          <p>It asks four questions on its own screen. Use ▲ and ▼ on its right edge to choose, and OK on the front to confirm.</p>
+          <ul>
+            <li><strong>Language</strong>: English, Polski, Deutsch, Nederlands, Français or Español. The screen switches as soon as you move to one.</li>
+            <li><strong>Room</strong>: where it stands, shown at the top of its page.</li>
+            <li><strong>Listening on battery</strong>: always for its wake word (about a day a charge), or only after OK (about five days).</li>
+            <li><strong>Look</strong>: the page of the day in nine styles.</li>
+          </ul>
+          <p class="note">Try it on the picture of the device. All four can be changed later from Home Assistant, or asked again with its <strong>Set up again</strong> button.</p>
+        </div>
+      </li>
+
+      <li class="step">
+        <h2>Home Assistant</h2>
+        <div class="body">
+          <p>Home Assistant finds the Note 4 on its own. Add it under Settings, Devices &amp; services, then pick the Assist pipeline and the wake word on its device page.</p>
+          <a class="ghost" href="https://my.home-assistant.io/redirect/integration/?domain=esphome" target="_blank" rel="noopener">Open ESPHome in Home Assistant</a>
+          <p>Then import what it should show. Each blueprint asks for the device’s name: the last screen of its setup says it, for example <code>note4_3909e4</code>.</p>
+          <div class="bps">
+            <a target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml">Weather and tomorrow’s forecast<span>Needed for the weather on the page</span></a>
+            <a target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml">Today’s events<span>From one or more calendars</span></a>
+            <a target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_now_card.yaml">The “Now” card<span>Alarms, open windows, a day brief</span></a>
+            <a target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml">The house page<span>Up to eight entities</span></a>
+            <a target="_blank" rel="noopener" href="https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fnote4_visual.yaml">A picture with the answer<span>A tool for your LLM agent</span></a>
+          </div>
+        </div>
+      </li>
+
+      <li class="step">
+        <h2>Later</h2>
+        <div class="body">
+          <p>New versions show up in Home Assistant as a <strong>Firmware</strong> update of the Note 4, and install over Wi-Fi from there. Its settings and its place in Home Assistant stay.</p>
+          <p class="note">Want to change more, such as the wake word sound or the pages it shows? In the ESPHome Device Builder, <strong>Take control</strong> of the Note 4 turns it into a config of your own. Or start from scratch with the <a href="wizard/">configurator</a>.</p>
+        </div>
+      </li>
+    </ol>
+
+    <section class="device-col" aria-label="Try the setup on the device">
+      <div class="device">
+        <div class="shell">
+          <div class="screen" id="screen" aria-live="polite"></div>
+          <span class="grille" aria-hidden="true"></span>
+          <button class="key-ok" type="button" id="k-ok" aria-label="OK"></button>
+        </div>
+        <div class="side">
+          <button type="button" id="k-up" aria-label="Up"></button>
+          <button type="button" id="k-down" aria-label="Down"></button>
+        </div>
+      </div>
+      <p class="hint" id="hint">The questions it asks after the install. Press ▲ and ▼ on the right edge, OK on the front, or use the arrow keys and Enter.</p>
+      <button class="replay" type="button" id="replay">Start again</button>
+    </section>
+  </div>
+
+  <footer>
+    <span>An open-source ESPHome firmware for the Zectrix Note 4. Not made by Zectrix.</span>
+    <a href="https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/LICENSE">MIT licence</a>
+  </footer>
+</div>
+
+<script>
+// The texts below are the device's own (components/note4_ui/strings.cpp).
+const T = {
+  en: { name: "English", q: ["Which language should I use?", "Which room am I in?", "On battery, should I listen for my wake word?"],
+        rooms: ["Kitchen", "Living room", "Bedroom", "Hall", "Office", "Kids’ room"],
+        listen: [["Always", "about a day a charge"], ["Only after OK is pressed", "about five days a charge"]],
+        steps: ["Language", "Room", "Listening", "Look"], choose: "choose", confirm: "confirm", keep: "keep", hello: "Hello!",
+        ha: "Home Assistant should find me now: add “{}” under Settings, Devices.", bp: "In the blueprints my name is {}." },
+  pl: { name: "Polski", q: ["Jakiego języka mam używać?", "W którym pokoju stoję?", "Na baterii: mam nasłuchiwać słowa wybudzającego?"],
+        rooms: ["Kuchnia", "Salon", "Sypialnia", "Przedpokój", "Gabinet", "Pokój dziecięcy"],
+        listen: [["Zawsze", "około doby na ładowaniu"], ["Tylko po naciśnięciu OK", "około pięciu dni na ładowaniu"]],
+        steps: ["Język", "Pokój", "Słuchanie", "Wygląd"], choose: "wybierz", confirm: "zatwierdź", keep: "zostaw", hello: "Cześć!",
+        ha: "Home Assistant powinien mnie teraz znaleźć: dodaj „{}” w Ustawieniach, w Urządzeniach.", bp: "W blueprintach nazywam się {}." },
+  de: { name: "Deutsch", q: ["Welche Sprache soll ich verwenden?", "In welchem Raum stehe ich?", "Soll ich im Akkubetrieb auf mein Aktivierungswort hören?"],
+        rooms: ["Küche", "Wohnzimmer", "Schlafzimmer", "Flur", "Arbeitszimmer", "Kinderzimmer"],
+        listen: [["Immer", "etwa ein Tag pro Ladung"], ["Nur nach Druck auf OK", "etwa fünf Tage pro Ladung"]],
+        steps: ["Sprache", "Raum", "Zuhören", "Aussehen"], choose: "wählen", confirm: "bestätigen", keep: "behalten", hello: "Hallo!",
+        ha: "Home Assistant sollte mich jetzt finden: „{}“ unter Einstellungen, Geräte hinzufügen.", bp: "In den Blueprints heiße ich {}." },
+  nl: { name: "Nederlands", q: ["Welke taal moet ik gebruiken?", "In welke kamer sta ik?", "Moet ik op de accu naar mijn wekwoord luisteren?"],
+        rooms: ["Keuken", "Woonkamer", "Slaapkamer", "Hal", "Werkkamer", "Kinderkamer"],
+        listen: [["Altijd", "ongeveer een dag per lading"], ["Alleen na een druk op OK", "ongeveer vijf dagen per lading"]],
+        steps: ["Taal", "Kamer", "Luisteren", "Uiterlijk"], choose: "kiezen", confirm: "bevestigen", keep: "houden", hello: "Hallo!",
+        ha: "Home Assistant zou me nu moeten vinden: voeg “{}” toe onder Instellingen, Apparaten.", bp: "In de blueprints heet ik {}." },
+  fr: { name: "Français", q: ["Quelle langue dois-je utiliser ?", "Dans quelle pièce suis-je ?", "Sur batterie, dois-je écouter mon mot d’activation ?"],
+        rooms: ["Cuisine", "Salon", "Chambre", "Entrée", "Bureau", "Chambre d’enfant"],
+        listen: [["Toujours", "environ un jour par charge"], ["Seulement après un appui sur OK", "environ cinq jours par charge"]],
+        steps: ["Langue", "Pièce", "Écoute", "Apparence"], choose: "choisir", confirm: "valider", keep: "garder", hello: "Bonjour !",
+        ha: "Home Assistant devrait me trouver : ajoutez « {} » dans Paramètres, Appareils.", bp: "Dans les blueprints, je m’appelle {}." },
+  es: { name: "Español", q: ["¿Qué idioma uso?", "¿En qué habitación estoy?", "Con batería, ¿escucho mi palabra de activación?"],
+        rooms: ["Cocina", "Salón", "Dormitorio", "Recibidor", "Despacho", "Cuarto de niños"],
+        listen: [["Siempre", "aprox. un día por carga"], ["Solo al pulsar OK", "aprox. cinco días por carga"]],
+        steps: ["Idioma", "Habitación", "Escucha", "Aspecto"], choose: "elegir", confirm: "confirmar", keep: "mantener", hello: "¡Hola!",
+        ha: "Home Assistant debería encontrarme: añade «{}» en Ajustes, Dispositivos.", bp: "En los blueprints me llamo {}." },
+};
+const LANGS = Object.keys(T);
+const SKINS = ["atlas", "paper", "swiss", "instrument", "tiles", "poster", "dial", "pixel", "quiet"];
+const SUFFIX = "3909e4";  // what name_add_mac_suffix adds; every device has its own
+const FRIENDLY = "Note 4 " + SUFFIX, BP_NAME = "note4_" + SUFFIX;
+
+const screen = document.getElementById("screen");
+let st;
+const reset = () => { st = { step: 0, sel: 0, lang: "en", room: 0, saver: 1, skin: 0 }; draw(); };
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function strip(t) {
+  return '<div class="strip">' + t.steps.map((label, i) => {
+    const cls = i < st.step ? "done" : i === st.step ? "on" : "";
+    return '<span><i class="' + cls + '"></i>' + esc(label) + "</span>";
+  }).join("") + '</div><div class="rule"></div>';
+}
+function options() {
+  const t = T[st.lang];
+  if (st.step === 0) return LANGS.map((c) => [T[c].name]);
+  if (st.step === 1) return t.rooms.map((r) => [r]);
+  if (st.step === 2) return t.listen;
+  return SKINS.map((s) => [s]);
+}
+function draw() {
+  const t = T[st.lang];
+  if (st.step === 3) {
+    const s = SKINS[st.sel];
+    screen.innerHTML = '<div class="look"><img src="media/look-' + s + '.webp" alt="The page of the day in the ' + s + ' style">' +
+      '<div class="bar"><span>▲▼ ' + s + " " + (st.sel + 1) + "/" + SKINS.length + "</span><span>OK " + esc(t.keep) + "</span></div></div>";
+    return;
+  }
+  if (st.step === 4) {
+    screen.innerHTML = '<div class="ob">' + strip(t) + '<p class="hello">' + esc(t.hello) + '</p><p class="who">' +
+      esc(FRIENDLY + " · " + t.rooms[st.room]) + '</p><p class="msg">' + esc(t.ha.replace("{}", FRIENDLY)) + '</p><p class="msg">' +
+      esc(t.bp.replace("{}", BP_NAME)) + '</p><div class="foot"><span></span><span><span class="cap">OK</span>' + esc(t.confirm) + "</span></div></div>";
+    return;
+  }
+  const opts = options().map(([label, sub], i) =>
+    '<div class="opt' + (i === st.sel ? " sel" : "") + '">' + esc(label) + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>").join("");
+  screen.innerHTML = '<div class="ob">' + strip(t) + '<p class="q">' + esc(t.q[st.step]) + '</p><div class="opts">' + opts +
+    '</div><div class="foot"><span>▲▼ ' + esc(t.choose) + '</span><span><span class="cap">OK</span>' + esc(t.confirm) + "</span></div></div>";
+}
+function move(d) {
+  if (st.step > 3) return;
+  const n = options().length;
+  st.sel = (st.sel + d + n) % n;
+  if (st.step === 0) st.lang = LANGS[st.sel];  // the language follows the highlight, as on the device
+  draw();
+}
+function ok() {
+  if (st.step === 0) { st.step = 1; st.sel = st.room; }
+  else if (st.step === 1) { st.room = st.sel; st.step = 2; st.sel = st.saver; }
+  else if (st.step === 2) { st.saver = st.sel; st.step = 3; st.sel = st.skin; }
+  else if (st.step === 3) { st.skin = st.sel; st.step = 4; st.sel = 0; }
+  else { reset(); return; }
+  draw();
+}
+document.getElementById("k-up").addEventListener("click", () => move(-1));
+document.getElementById("k-down").addEventListener("click", () => move(1));
+document.getElementById("k-ok").addEventListener("click", ok);
+document.getElementById("replay").addEventListener("click", reset);
+screen.tabIndex = 0;
+screen.setAttribute("aria-label", "The Note 4 screen. Arrow keys choose, Enter confirms.");
+screen.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp") { move(-1); e.preventDefault(); }
+  else if (e.key === "ArrowDown") { move(1); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " ") { ok(); e.preventDefault(); }
+});
+SKINS.forEach((s) => { const i = new Image(); i.src = "media/look-" + s + ".webp"; });
+reset();
+
+fetch("manifest.json").then((r) => r.json()).then((m) => {
+  document.getElementById("version").textContent = "version " + m.version;
+}).catch(() => {});
+</script>
+</body>
+</html>
