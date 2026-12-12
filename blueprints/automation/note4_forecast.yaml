@@ -3,9 +3,12 @@ blueprint:
   description: >-
     Sends tomorrow's forecast to a Zectrix Note 4 running esphome-zectrix-note4-va:
     temperature and rain for every hour from 6:00 to 24:00, high and low, when the
-    rain starts, wind, humidity, sunrise and sunset. It runs every 30 minutes and
-    when Home Assistant starts; the device ignores a resend that changes nothing,
-    so the e-paper only refreshes when the forecast does.
+    rain starts, wind, humidity, sunrise and sunset. Also the weather now for the
+    page of the day (condition, temperature, today's high and low), which the
+    ready-made firmware has no other way to get. It runs every 30 minutes, when
+    the weather changes and when Home Assistant starts; the device ignores a
+    resend that changes nothing, so the e-paper only refreshes when the forecast
+    does.
 
     Needs a weather entity that offers both hourly and daily forecasts (Met.no does).
   domain: automation
@@ -67,6 +70,8 @@ triggers:
     entity_id: !input device_online
     from: ["unavailable", "unknown"]
     not_to: ["unavailable", "unknown"]
+  - trigger: state
+    entity_id: !input weather_entity
   - trigger: time_pattern
     minutes: "/30"
   - trigger: homeassistant
@@ -197,6 +202,14 @@ actions:
       humidity: >-
         {%- set h = day_fc.humidity | default(state_attr(weather_entity, 'humidity'), true) -%}
         {{ (h | round(0) | int ~ '%') if h is number else '' }}
+      today_fc: >-
+        {%- set ns = namespace(f={}) -%}
+        {%- for f in daily[weather_entity].forecast -%}
+          {%- if not ns.f and as_local(as_datetime(f.datetime)).date() == now().date() -%}
+            {%- set ns.f = f -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {{ ns.f }}
 
   - action: "esphome.{{ device_name }}_set_forecast"
     data:
@@ -218,3 +231,14 @@ actions:
         {{ as_local(as_datetime(state_attr('sun.sun', 'next_rising'))).strftime('%H:%M') if state_attr('sun.sun', 'next_rising') else '' }}
       sunset: >-
         {{ as_local(as_datetime(state_attr('sun.sun', 'next_setting'))).strftime('%H:%M') if state_attr('sun.sun', 'next_setting') else '' }}
+
+  # The weather now. A device built with its own `weather_entity` reads it
+  # itself and may not have this action (firmware before 2026-12): its
+  # failure must not stop anything, so it goes last.
+  - action: "esphome.{{ device_name }}_set_weather_now"
+    continue_on_error: true
+    data:
+      condition: "{{ states(weather_entity) }}"
+      temperature: "{{ state_attr(weather_entity, 'temperature') | float(0) }}"
+      high: "{{ today_fc.temperature | default('nan', true) | float('nan') }}"
+      low: "{{ today_fc.templow | default('nan', true) | float('nan') }}"

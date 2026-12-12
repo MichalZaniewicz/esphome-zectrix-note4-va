@@ -1,0 +1,72 @@
+# =============================================================================
+# The ready-made firmware: one image for every Note 4, flashed from the install
+# page in the browser (ESP Web Tools). Nothing in it is anybody's own:
+#
+#   - Wi-Fi comes over the USB cable from the page (Improv), or from the
+#     device's own hotspot and captive portal.
+#   - The name gets the end of the MAC address (note4-3909e4), so two devices
+#     on one network do not collide.
+#   - The language, the room, listening on battery and the skin are asked on
+#     the device's screen at the first boot (first_run_setup) and kept in its
+#     entities; Home Assistant can change them later.
+#   - The weather comes from the forecast blueprint (set_weather_now), as no
+#     weather entity can be named in advance.
+#
+# Built by CI from the working tree (all from disk, like ci/local.yaml):
+#
+#   esphome compile firmware/note4.yaml
+#
+# Want to change more than that? "Take control" in the ESPHome dashboard
+# (dashboard_import below) turns it into a thin config of your own, the same
+# as note4-va.yaml.
+# =============================================================================
+
+substitutions:
+  name: note4
+  friendly_name: "Note 4"
+  skin: atlas
+  room: "Kitchen"
+  language: en
+  first_run_setup: "true"
+  # No entity of that name: the forecast blueprint sends the weather now.
+  weather_entity: weather.none
+  timer_finished_sound_file: ../base/sounds/timer_finished.flac
+  wake_sound_file: ../base/sounds/wake.wav
+  boot_sound_file: ../base/sounds/boot.mp3
+
+esphome:
+  name_add_mac_suffix: true
+  project:
+    name: michalzaniewicz.note4-va
+    version: "0.1.0"
+
+dashboard_import:
+  package_import_url: github://MichalZaniewicz/esphome-zectrix-note4-va/note4-va.yaml@main
+  import_full_config: false
+
+# Wi-Fi over the USB cable, from the install page.
+improv_serial:
+
+# No network built in; the core's `ap:` and captive portal stay as the way in
+# without a cable.
+wifi:
+  ssid: !remove
+  password: !remove
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [zectrix_epd, note4_ui]
+
+packages:
+  core: !include ../base/core.yaml
+  skin_atlas: !include ../base/skins/atlas.yaml
+  skin_paper: !include ../base/skins/paper.yaml
+  skin_swiss: !include ../base/skins/swiss.yaml
+  skin_instrument: !include ../base/skins/instrument.yaml
+  skin_tiles: !include ../base/skins/tiles.yaml
+  skin_poster: !include ../base/skins/poster.yaml
+  skin_dial: !include ../base/skins/dial.yaml
+  skin_pixel: !include ../base/skins/pixel.yaml
+  skin_quiet: !include ../base/skins/quiet.yaml

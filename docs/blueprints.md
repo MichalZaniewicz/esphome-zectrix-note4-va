@@ -167,6 +167,7 @@ Home Assistant shows them as `esphome.<device name>_<action>`, for example
 | `set_home` | `labels`, `values`, `alerts` (booleans) | The house page, up to eight cells. |
 | `set_home_icons` | `icons` | One pictogram per `set_home` cell: `temp`, `humidity`, `window`, `window_open`, `door`, `door_open`, `vacuum`, `power`, `leak`, `smoke`, `light`, `lock`, `plant`, or empty. |
 | `show_visual` | `kind` (`bars`, `line`, `list`, `number`), `title`, `labels`, `values`, `unit`, `conversation_only` | A picture with the answer (see above). During a conversation it waits for the answer; otherwise it is shown at once, unless `conversation_only`. |
+| `set_weather_now` | `condition` (the HA condition, `rainy`), `temperature`, `high`, `low` (NaN for none) | The weather now on the page of the day. The forecast blueprint sends it with every run, for the ready-made firmware, which has no `weather_entity` of its own. |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switches the screen. Ignored during a conversation; `timer` only while a timer runs. |
 
 An example:

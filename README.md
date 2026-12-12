@@ -288,6 +288,7 @@ them for you; [docs/blueprints.md](docs/blueprints.md) has the details.
 | `set_allday` | `titles` string[] | Today's all-day items |
 | `set_home` | `labels` string[], `values` string[], `alerts` bool[] | The house page, up to eight cells |
 | `set_home_icons` | `icons` string[] | One pictogram per house cell |
+| `set_weather_now` | `condition`, `temperature` float, `high` float, `low` float (NaN for none) | Weather now on the page of the day, for a device without its own `weather_entity`. The forecast blueprint sends it |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switch screen. Ignored during a conversation |
 
 ```yaml

@@ -387,6 +387,25 @@ static Strings make_en() {
   s.kw_rain = "rain|umbrella";
   s.kw_precip = "precip|shower";
   s.kw_temp = "temp|max|high";
+  // First-run setup (onboard.cpp)
+  s.language_name = "English";
+  s.ob_lang_q = "Which language should I use?";
+  s.ob_room_q = "Which room am I in?";
+  set(s.ob_rooms, {"Kitchen", "Living room", "Bedroom", "Hall", "Office", "Kids’ room"});
+  s.ob_listen_q = "On battery, should I listen for my wake word?";
+  s.ob_listen_always = "Always";
+  s.ob_listen_always_sub = "about a day a charge";
+  s.ob_listen_ok = "Only after OK is pressed";
+  s.ob_listen_ok_sub = "about five days a charge";
+  set(s.ob_steps, {"Language", "Room", "Listening", "Look"});
+  s.ob_choose = "choose";
+  s.ob_confirm = "confirm";
+  s.ob_keep = "keep";
+  s.ob_hello = "Hello!";
+  s.ob_ha = "Home Assistant should find me now: add “{}” under Settings, Devices.";
+  s.ob_ha_on = "I’m already in Home Assistant as “{}”.";
+  s.ob_wifi = "No Wi-Fi yet. Use the install page, or join my network “{}”.";
+  s.ob_blueprint_name = "In the blueprints my name is {}.";
   return s;
 }
 
@@ -511,6 +530,25 @@ static Strings make_pl() {
   s.kw_rain = "deszcz|parasol";
   s.kw_precip = "opad";
   s.kw_temp = "temp|maks";
+  // First-run setup (onboard.cpp)
+  s.language_name = "Polski";
+  s.ob_lang_q = "Jakiego języka mam używać?";
+  s.ob_room_q = "W którym pokoju stoję?";
+  set(s.ob_rooms, {"Kuchnia", "Salon", "Sypialnia", "Przedpokój", "Gabinet", "Pokój dziecięcy"});
+  s.ob_listen_q = "Na baterii: mam nasłuchiwać słowa wybudzającego?";
+  s.ob_listen_always = "Zawsze";
+  s.ob_listen_always_sub = "około doby na ładowaniu";
+  s.ob_listen_ok = "Tylko po naciśnięciu OK";
+  s.ob_listen_ok_sub = "około pięciu dni na ładowaniu";
+  set(s.ob_steps, {"Język", "Pokój", "Słuchanie", "Wygląd"});
+  s.ob_choose = "wybierz";
+  s.ob_confirm = "zatwierdź";
+  s.ob_keep = "zostaw";
+  s.ob_hello = "Cześć!";
+  s.ob_ha = "Home Assistant powinien mnie teraz znaleźć: dodaj „{}” w Ustawieniach, w Urządzeniach.";
+  s.ob_ha_on = "Jestem już w Home Assistant jako „{}”.";
+  s.ob_wifi = "Nie mam jeszcze Wi-Fi. Użyj strony instalacji albo połącz się z moją siecią „{}”.";
+  s.ob_blueprint_name = "W blueprintach nazywam się {}.";
   return s;
 }
 
@@ -636,6 +674,25 @@ static Strings make_de() {
   s.kw_rain = "regen|schirm";
   s.kw_precip = "niederschlag|schauer";
   s.kw_temp = "temp|max|höchst";
+  // First-run setup (onboard.cpp)
+  s.language_name = "Deutsch";
+  s.ob_lang_q = "Welche Sprache soll ich verwenden?";
+  s.ob_room_q = "In welchem Raum stehe ich?";
+  set(s.ob_rooms, {"Küche", "Wohnzimmer", "Schlafzimmer", "Flur", "Arbeitszimmer", "Kinderzimmer"});
+  s.ob_listen_q = "Soll ich im Akkubetrieb auf mein Aktivierungswort hören?";
+  s.ob_listen_always = "Immer";
+  s.ob_listen_always_sub = "etwa ein Tag pro Ladung";
+  s.ob_listen_ok = "Nur nach Druck auf OK";
+  s.ob_listen_ok_sub = "etwa fünf Tage pro Ladung";
+  set(s.ob_steps, {"Sprache", "Raum", "Zuhören", "Aussehen"});
+  s.ob_choose = "wählen";
+  s.ob_confirm = "bestätigen";
+  s.ob_keep = "behalten";
+  s.ob_hello = "Hallo!";
+  s.ob_ha = "Home Assistant sollte mich jetzt finden: „{}“ unter Einstellungen, Geräte hinzufügen.";
+  s.ob_ha_on = "Ich bin schon in Home Assistant, als „{}“.";
+  s.ob_wifi = "Noch kein WLAN. Nutze die Installationsseite oder verbinde dich mit meinem Netz „{}“.";
+  s.ob_blueprint_name = "In den Blueprints heiße ich {}.";
   return s;
 }
 
@@ -760,6 +817,25 @@ static Strings make_nl() {
   s.kw_rain = "regen|paraplu";
   s.kw_precip = "neerslag|bui";
   s.kw_temp = "temp|max";
+  // First-run setup (onboard.cpp)
+  s.language_name = "Nederlands";
+  s.ob_lang_q = "Welke taal moet ik gebruiken?";
+  s.ob_room_q = "In welke kamer sta ik?";
+  set(s.ob_rooms, {"Keuken", "Woonkamer", "Slaapkamer", "Hal", "Werkkamer", "Kinderkamer"});
+  s.ob_listen_q = "Moet ik op de accu naar mijn wekwoord luisteren?";
+  s.ob_listen_always = "Altijd";
+  s.ob_listen_always_sub = "ongeveer een dag per lading";
+  s.ob_listen_ok = "Alleen na een druk op OK";
+  s.ob_listen_ok_sub = "ongeveer vijf dagen per lading";
+  set(s.ob_steps, {"Taal", "Kamer", "Luisteren", "Uiterlijk"});
+  s.ob_choose = "kiezen";
+  s.ob_confirm = "bevestigen";
+  s.ob_keep = "houden";
+  s.ob_hello = "Hallo!";
+  s.ob_ha = "Home Assistant zou me nu moeten vinden: voeg “{}” toe onder Instellingen, Apparaten.";
+  s.ob_ha_on = "Ik sta al in Home Assistant als “{}”.";
+  s.ob_wifi = "Nog geen wifi. Gebruik de installatiepagina of maak verbinding met mijn netwerk “{}”.";
+  s.ob_blueprint_name = "In de blueprints heet ik {}.";
   return s;
 }
 
@@ -885,6 +961,25 @@ static Strings make_fr() {
   s.kw_rain = "pluie|parapluie";
   s.kw_precip = "précip|averse";
   s.kw_temp = "temp|max";
+  // First-run setup (onboard.cpp)
+  s.language_name = "Français";
+  s.ob_lang_q = "Quelle langue dois-je utiliser ?";
+  s.ob_room_q = "Dans quelle pièce suis-je ?";
+  set(s.ob_rooms, {"Cuisine", "Salon", "Chambre", "Entrée", "Bureau", "Chambre d’enfant"});
+  s.ob_listen_q = "Sur batterie, dois-je écouter mon mot d’activation ?";
+  s.ob_listen_always = "Toujours";
+  s.ob_listen_always_sub = "environ un jour par charge";
+  s.ob_listen_ok = "Seulement après un appui sur OK";
+  s.ob_listen_ok_sub = "environ cinq jours par charge";
+  set(s.ob_steps, {"Langue", "Pièce", "Écoute", "Apparence"});
+  s.ob_choose = "choisir";
+  s.ob_confirm = "valider";
+  s.ob_keep = "garder";
+  s.ob_hello = "Bonjour !";
+  s.ob_ha = "Home Assistant devrait me trouver : ajoutez « {} » dans Paramètres, Appareils.";
+  s.ob_ha_on = "Je suis déjà dans Home Assistant, sous le nom « {} ».";
+  s.ob_wifi = "Pas encore de Wi-Fi. Utilisez la page d’installation ou rejoignez mon réseau « {} ».";
+  s.ob_blueprint_name = "Dans les blueprints, je m’appelle {}.";
   return s;
 }
 
@@ -1010,6 +1105,25 @@ static Strings make_es() {
   s.kw_rain = "lluvia|paraguas";
   s.kw_precip = "precip|chubasco";
   s.kw_temp = "temp|máx|max";
+  // First-run setup (onboard.cpp)
+  s.language_name = "Español";
+  s.ob_lang_q = "¿Qué idioma uso?";
+  s.ob_room_q = "¿En qué habitación estoy?";
+  set(s.ob_rooms, {"Cocina", "Salón", "Dormitorio", "Recibidor", "Despacho", "Cuarto de niños"});
+  s.ob_listen_q = "Con batería, ¿escucho mi palabra de activación?";
+  s.ob_listen_always = "Siempre";
+  s.ob_listen_always_sub = "aprox. un día por carga";
+  s.ob_listen_ok = "Solo al pulsar OK";
+  s.ob_listen_ok_sub = "aprox. cinco días por carga";
+  set(s.ob_steps, {"Idioma", "Habitación", "Escucha", "Aspecto"});
+  s.ob_choose = "elegir";
+  s.ob_confirm = "confirmar";
+  s.ob_keep = "mantener";
+  s.ob_hello = "¡Hola!";
+  s.ob_ha = "Home Assistant debería encontrarme: añade «{}» en Ajustes, Dispositivos.";
+  s.ob_ha_on = "Ya estoy en Home Assistant como «{}».";
+  s.ob_wifi = "Aún sin wifi. Usa la página de instalación o conéctate a mi red «{}».";
+  s.ob_blueprint_name = "En los blueprints me llamo {}.";
   return s;
 }
 

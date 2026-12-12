@@ -150,6 +150,27 @@ struct Strings {
   // ---- core.yaml ----
   const char *default_timer = "";  // a timer HA sent without a name
 
+  // First-run setup (onboard.cpp): the questions the device asks on its own
+  // screen after a fresh install.
+  const char *language_name = "";     // the language in itself: "English", "Polski"
+  const char *ob_lang_q = "";         // "Which language should I use?"
+  const char *ob_room_q = "";         // "Which room am I in?"
+  const char *ob_rooms[6] = {};       // "Kitchen", "Living room", ...
+  const char *ob_listen_q = "";       // "On battery, should I listen for my wake word?"
+  const char *ob_listen_always = "";      // "Always"
+  const char *ob_listen_always_sub = "";  // "about a day a charge"
+  const char *ob_listen_ok = "";          // "Only after OK is pressed"
+  const char *ob_listen_ok_sub = "";      // "about five days a charge"
+  const char *ob_steps[4] = {};       // "Language", "Room", "Listening", "Look"
+  const char *ob_choose = "";         // "choose" (under ▲ ▼)
+  const char *ob_confirm = "";        // "confirm" (after OK)
+  const char *ob_keep = "";           // "keep" (after OK, the look)
+  const char *ob_hello = "";          // "Hello!"
+  const char *ob_ha = "";             // "Home Assistant should find me now: add “{}” ..." (friendly name)
+  const char *ob_ha_on = "";          // "I'm already in Home Assistant as “{}”." (friendly name)
+  const char *ob_wifi = "";           // "No Wi-Fi yet. ... my network “{}”." (the device's hotspot)
+  const char *ob_blueprint_name = ""; // "In the blueprints my name is {}." (device_name input)
+
   // ---- key facts: lower-case keywords, '|'-separated (see contains_any()) ----
   const char *kw_rain = "";
   const char *kw_precip = "";

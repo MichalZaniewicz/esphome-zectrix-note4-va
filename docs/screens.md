@@ -180,6 +180,9 @@ pipeline and the wake word.
 | Entity | Type | Default | What it does |
 |---|---|---|---|
 | **Skin** | select | `skin:` | The look, live. |
+| **Screen language** | select | `language:` | Everything drawn on the screen: `en`, `pl`, `de`, `nl`, `fr` or `es`, live. |
+| **Room** | text | `room:` | The room on the page of the day. |
+| **Set up again** | button | | Asks on the screen again for the language, the room, listening on battery and the look (the first-run setup), and sets the four entities above and **Battery saver**. |
 | **16 greys** | switch | on | On: the forecast, plan, house and page of the day get 16-grey full refreshes (about 6.6 s), with the clock ticking on top. Off: everything is black and white, with a dot raster for greys. |
 | **Night page** | switch | on | The night clock between the night hours. |
 | **Fast refresh** | switch | off | Experimental. Full black-and-white screen changes (listening, thinking, answer) use a faster waveform, at some cost in contrast and ghosting. |

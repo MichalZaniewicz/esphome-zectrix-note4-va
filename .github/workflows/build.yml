@@ -68,3 +68,45 @@ jobs:
           echo "ELF: $elf"
           echo "addr2line: $a2l"
           "$a2l" -pfiaC -e "$elf" ${{ inputs.decode }}
+
+  # The ready-made firmware the install page flashes (firmware/note4.yaml):
+  # every skin, no Wi-Fi, the first-run setup on the screen. Kept as a build
+  # artifact; the factory image is what a fresh device gets, the OTA image what
+  # an installed one updates with.
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ESPHome
+        run: pip install "esphome${{ inputs.esphome_version && format('=={0}', inputs.esphome_version) || '' }}"
+
+      # The core names the Wi-Fi secrets before firmware/note4.yaml removes
+      # them, so they must exist.
+      - name: Placeholder secrets
+        run: cp secrets.example.yaml firmware/secrets.yaml
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('base/core.yaml') }}
+          restore-keys: platformio-${{ runner.os }}-
+
+      - name: Compile
+        run: esphome compile firmware/note4.yaml
+
+      - name: Keep the images
+        uses: actions/upload-artifact@v4
+        with:
+          name: note4-firmware
+          path: |
+            firmware/.esphome/build/note4/.pioenvs/note4/firmware.factory.bin
+            firmware/.esphome/build/note4/.pioenvs/note4/firmware.ota.bin
+            firmware/.esphome/build/note4/build/firmware.factory.bin
+            firmware/.esphome/build/note4/build/firmware.ota.bin
+          if-no-files-found: error
