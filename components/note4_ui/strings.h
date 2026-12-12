@@ -107,6 +107,9 @@ struct Strings {
   const char *ends_at = "";     // "ends {}" (timer end time)
   const char *until = "";       // "until {}"
   const char *asleep_until = "";  // night page while the device sleeps: "Asleep until" (the wake time under it)
+  // announcements (notice.cpp): the label of each style, and what OK does there
+  const char *notice_kind[4] = {};  // "Announcement", "Important", "Urgent", "Good news"
+  const char *notice_read = "";     // "Got it"
   const char *wake_word_is = "";  // "Wake word: {}"
   const char *error_fmt = "";   // "Something went wrong ({})."
 

@@ -59,6 +59,7 @@ enum class Screen : uint8_t {
   HOME,      // the house at a glance: rows HA sends with set_home
   NIGHT,     // late hours: big quiet clock, what tomorrow starts with
   SETUP,     // first run: the device asks for its language, room, listening and look (onboard.cpp)
+  NOTICE,    // an announcement from Home Assistant, kept until OK (notice.cpp)
 };
 
 // The steps of the first-run setup, in order.
@@ -74,6 +75,10 @@ struct OnboardResult {
 };
 
 enum class Refresh : uint8_t { FULL_MONO, FULL_GRAY, PARTIAL };
+
+// How an announcement looks (notice.cpp): a plain note, important (a heavy
+// frame and a black bar), urgent (the whole screen in negative), good news.
+enum class NoticeStyle : uint8_t { NOTE = 0, IMPORTANT = 1, URGENT = 2, JOY = 3 };
 
 // The "Now" card (what matters right now). HA picks one item by priority and
 // sends it.
@@ -170,6 +175,19 @@ struct Model {
     std::string name;           // ESPHome name: "note4-3909e4"
     std::string friendly_name;  // as Home Assistant lists it: "Note 4 3909e4"
   } onboard;
+
+  // An announcement (Screen::NOTICE): Home Assistant's show_notice action, or
+  // any announcement spoken to the device. While `active`, it stands in for the
+  // page of the day and the night clock (Note4UI::show) until OK is pressed.
+  struct Notice {
+    bool active = false;
+    NoticeStyle style = NoticeStyle::NOTE;
+    std::string title;    // optional: "Laundry is done"; empty = the message is the headline
+    std::string message;  // "Take it out before you go"
+    std::string icon = "bullhorn";  // an MDI name compiled into notice_icons.h
+    std::string sender;   // optional: "Mum", signed under it
+    int hour = -1, minute = -1;  // when it came
+  } notice;
 
   // On-screen language (strings.h). Skins draw every phrase from here:
   // `const Strings &T = *m.tr;`. Set with Note4UI::set_language().
@@ -317,6 +335,16 @@ class Note4UI : public Component {
   void set_page_value_font(Font *value);
   // Optional: the big number of a visual answer (digits and , . - + % :). Call after set_page_fonts.
   void set_page_big_font(Font *big);
+  // The announcement's headline sizes (notice.cpp). Call after set_page_fonts.
+  void set_notice_fonts(Font *xl, Font *l, Font *m);
+
+  // ANNOUNCEMENTS. Put one up (or replace the one up), and take it down. show()
+  // turns the page of the day and the night clock into Screen::NOTICE while one
+  // is up, unless the "Now" card holds an alarm, which wins. Both keep a copy
+  // in RTC memory for the night's deep sleep (notice.cpp).
+  void notice_set(const std::string &message, const std::string &title, const std::string &icon,
+                  const std::string &style, const std::string &sender);
+  void notice_clear();
 
  protected:
   std::vector<Rect> live_(Screen s) const;
