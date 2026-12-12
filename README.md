@@ -194,10 +194,11 @@ not fit in flash.
   alarm; UP/DOWN step through the pages; DOWN is the power key (hold 3 s to
   switch off on battery).
 - **Battery.** A **Battery saver** switch turns the wake word off on battery (OK
-  still talks) and lets the chip sleep between Wi-Fi beacons: about 0.7 % an hour
-  instead of 4 %. **Quiet at night** does the same during the night hours, and
-  **Sleep at night** puts the device into deep sleep until morning.
-  Details in [Battery and power](docs/power.md).
+  still talks) and lets the chip sleep between Wi-Fi beacons; **Sleep at night**
+  puts it into deep sleep until morning. With both on, one charge lasts about
+  five days (measured: 98 % to 6 % in 113 hours of ordinary use), against about
+  a day always listening. **Quiet at night** turns the wake word off for the
+  night hours only. Details in [Battery and power](docs/power.md).
 
 ## Home Assistant blueprints
 
@@ -264,7 +265,7 @@ The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esp
 - [x] Four Home Assistant blueprints
 - [x] Pictures with the answer: the LLM agent draws bars, lines, lists and numbers
 - [x] Battery saver with light sleep, fewer full refreshes
-- [ ] Battery life over a full day and night, measured
+- [x] Battery life over a full charge, measured: about five days with the battery saver and deep sleep at night
 - [ ] A setup wizard that writes the config and the automations
 - [ ] First release
 

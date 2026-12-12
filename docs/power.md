@@ -10,11 +10,13 @@ less, and the firmware saves what it can around them.
 | Setup | Drain | Notes |
 |---|---|---|
 | Always listening (the default) | about 4 % per hour | About a day on a charge. Flat, no spikes. The always-on microphone and wake word inference are most of it. |
-| **Battery saver** on, on battery, not touched | about 0.67 % per hour | Measured over 3 hours, before light sleep was added. Roughly six times less than always listening. |
-| The same, with light sleep | still being measured | The chip now sleeps 74-83 % of the time (measured with ESP-IDF's power-management profiling), against never before. An overnight battery figure is being measured. |
+| **Battery saver** and **Sleep at night** on | about 0.8 % per hour on average | **About 4.5 to 5 days on a charge.** One full charge, measured from 1 to 6 December 2026: 98 % to 6 % in 113 hours. A day costs 0.5 to 1.1 % an hour (light sleep, wake word off, OK still talks); a night in deep sleep, 23:00 to 6:00, costs 0 to 2 % in all. |
 
-Conversations, screen changes and a ringing timer use more, so real use lands
-between these numbers.
+The full charge was ordinary use plus some development: conversations, timers,
+firmware updates over Wi-Fi and screenshot sessions. A device left alone does
+a little better. The percentage is computed from the voltage (see
+[HARDWARE.md](HARDWARE.md#battery)) and jitters by about 1 %, so short
+stretches say little; the whole charge is the figure to go by.
 
 ## The two listening switches
 
@@ -71,7 +73,8 @@ With the **Sleep at night** switch on (off by default), the device sleeps
 through the night hours (`night_start` to `night_end`, 23:00 to 6:00 by
 default) instead of idling. The chip is off but for its clock domain, and the
 e-paper keeps the night page without power. The page says "Asleep until 6:00"
-in place of the clock, with tomorrow's brief or forecast under it.
+in place of the clock, with tomorrow's brief or forecast under it. A night
+asleep costs 0 to 2 % of the battery, measured over four nights.
 
 What wakes it:
 
