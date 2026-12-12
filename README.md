@@ -85,7 +85,9 @@ rest of the time the device shows a **page of the day** that Home Assistant keep
 current through four blueprints, with today's plan, tomorrow's forecast and the
 house one button away. Home Assistant can also leave an **announcement on paper**:
 "Dinner is ready" or "Laundry is done", with an icon and a style, spoken and kept
-on the screen until someone presses OK.
+on the screen until someone presses OK. While it waits, the green LED gives a
+short blink every few seconds, so you can see from across the room that there is
+something to read.
 
 ## See it in motion
 
@@ -97,6 +99,10 @@ on the screen until someone presses OK.
 <tr>
 <td width="50%" align="center"><img src="docs/media/visual.webp" alt="Pictures with the answer: bars for the week's rain, a line for today's temperature, a list, one big figure" width="100%"><br><b>A picture with the answer</b><br><sub>Your LLM agent sends the values; the device draws bars, a line, a list or one big figure.</sub></td>
 <td width="50%" align="center"><img src="docs/media/setup.webp" alt="Setup on the device: language, room, listening on battery, look" width="100%"><br><b>Set up on its own screen</b><br><sub>After the browser install: language, room, listening on battery and the look, with the button.</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/media/notice.webp" alt="Announcements on paper: a note, important, urgent and good news, the LED blinking until OK" width="100%"><br><b>Announcements on paper</b><br><sub>Said out loud and kept until OK; the LED blinks while it waits. OK tells Home Assistant it was read.</sub></td>
+<td width="50%" align="center"><img src="docs/media/notice-styles.png" alt="The four announcement styles: a note, important, urgent in negative, good news with confetti" width="100%"><br><b>Four styles, 46 icons</b><br><sub>A note, important, urgent (in negative) and good news, with the icons named as in Home Assistant.</sub></td>
 </tr>
 </table>
 

@@ -12,6 +12,10 @@ Home Assistant can leave a message on the Note 4: it is said out loud and stays 
 - **The green LED blinks** for 60 ms every 4 seconds while it waits for OK: 1.5% of the time, so the battery hardly notices. Not at night, not during a conversation; the **Notice blink** switch turns it off.
 - **Blueprint** `blueprints/script/note4_announce.yaml`: a script that shows it and says it on the satellites you pick. It says the title and then the message, or only the message when that already contains the title ("Laundry" / "Laundry is done" is not read twice).
 
+### Announcements in the README and the video (2026-12-12)
+- **New loop** `docs/media/notice.webp` and still `docs/media/notice-styles.png` in "See it in motion", captured from the panel with sample data: the four styles, the LED blinking, OK taking it down.
+- **The video** gained an announcements chapter, and its blueprints part now names six.
+
 ### Media for 1.0 (2026-12-12)
 - **New loops in the README**, captured from the panel with sample data: the first-run setup on the device's own screen (`docs/media/setup.webp`) and pictures with the answer (`docs/media/visual.webp`).
 - **How it works** (`docs/media/how-it-works.webp`) now shows five blueprints, including the picture tool, and the `show_visual` action.
