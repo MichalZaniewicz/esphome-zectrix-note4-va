@@ -58,6 +58,19 @@ enum class Screen : uint8_t {
   AGENDA,    // today's plan: timed events and all-day items, in full
   HOME,      // the house at a glance: rows HA sends with set_home
   NIGHT,     // late hours: big quiet clock, what tomorrow starts with
+  SETUP,     // first run: the device asks for its language, room, listening and look (onboard.cpp)
+};
+
+// The steps of the first-run setup, in order.
+enum class OnboardStep : uint8_t { LANGUAGE, ROOM, LISTEN, LOOK, DONE };
+
+// What the first-run setup decided, handed to core.yaml to keep (the
+// "Screen language" and "Skin" selects, the "Room" text, "Battery saver").
+struct OnboardResult {
+  std::string language;  // "pl"
+  std::string room;      // "Kuchnia"
+  std::string skin;      // "atlas"
+  bool battery_saver;    // true: on battery the wake word is off, OK talks
 };
 
 enum class Refresh : uint8_t { FULL_MONO, FULL_GRAY, PARTIAL };
@@ -148,6 +161,15 @@ struct Model {
   int timer_remaining = 0;  // s
   int timer_total = 0;      // s
   std::string timer_start, timer_end;  // "17:35", "17:45"
+
+  // First-run setup (Screen::SETUP): the step on screen and the highlighted
+  // option, plus what the last screen tells about the device.
+  struct Onboard {
+    OnboardStep step = OnboardStep::LANGUAGE;
+    int sel = 0;
+    std::string name;           // ESPHome name: "note4-3909e4"
+    std::string friendly_name;  // as Home Assistant lists it: "Note 4 3909e4"
+  } onboard;
 
   // On-screen language (strings.h). Skins draw every phrase from here:
   // `const Strings &T = *m.tr;`. Set with Note4UI::set_language().
@@ -274,6 +296,18 @@ class Note4UI : public Component {
   bool set_language(const std::string &code);
   const Strings &strings() const { return *model_.tr; }
 
+  // FIRST-RUN SETUP (onboard.cpp). Shows Screen::SETUP and walks through
+  // OnboardStep; until it is done every other show() is ignored, so Home
+  // Assistant data or a status change cannot take the screen away. The
+  // buttons go to onboard_button() meanwhile (core.yaml ui_nav, ok_short).
+  // `battery_saver` is the switch's state now (the answer it preselects).
+  void onboard_start(const std::string &name, const std::string &friendly_name, bool battery_saver);
+  bool onboarding() const { return onboarding_; }
+  enum class Button : uint8_t { UP, DOWN, OK };
+  void onboard_button(Button b);
+  // Called once the look is chosen, before the last screen: keep the answers.
+  void set_onboard_handler(std::function<void(const OnboardResult &)> h) { onboard_done_ = std::move(h); }
+
   // Called from the display lambda.
   void draw(Display &d);
 
@@ -303,6 +337,11 @@ class Note4UI : public Component {
   bool dirty_full_{false}, dirty_live_{false}, dirty_lazy_{false};
   uint32_t last_request_ms_{0};
   uint32_t last_full_ms_{0};
+
+  bool onboarding_{false};
+  bool onboard_saver_{false};
+  std::function<void(const OnboardResult &)> onboard_done_;
+  int onboard_options_() const;
 };
 
 }  // namespace note4_ui

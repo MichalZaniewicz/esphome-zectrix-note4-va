@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "onboard.h"
 #include "pages.h"
 #include "visual.h"
 
@@ -176,6 +177,11 @@ bool Note4UI::set_language(const std::string &code) {
 }
 
 void Note4UI::show(Screen s) {
+  // The first-run setup keeps the screen until it is done (onboard.cpp).
+  if (this->onboarding_ && s != Screen::SETUP) {
+    ESP_LOGD(TAG, "Setup on screen, not showing screen %d", (int) s);
+    return;
+  }
   this->screen_ = s;
   this->dirty_full_ = true;
   this->dirty_live_ = false;
@@ -278,6 +284,15 @@ void Note4UI::request_(Refresh r, const std::vector<Rect> &rects) {
 }
 
 std::vector<Rect> Note4UI::live_(Screen s) const {
+  // Setup: a moved highlight (and on the first step the language of every
+  // word) is a partial refresh of the whole 1-bit screen; the look is a page
+  // of its own, always in full.
+  if (s == Screen::SETUP) {
+    const auto st = this->model_.onboard.step;
+    if (st == OnboardStep::LOOK || st == OnboardStep::DONE)
+      return {};
+    return {Rect{0, 0, W, H}};
+  }
   if (page_screen(s) && !(this->skin_ != nullptr && this->skin_->own_page(s)))
     return pages_live(s, this->model_);
   return this->skin_ != nullptr ? this->skin_->live_regions(s, this->model_) : std::vector<Rect>{};
@@ -301,6 +316,22 @@ void Note4UI::set_page_big_font(Font *big) {
 
 void Note4UI::draw(Display &d) {
   d.fill(paper());
+  if (this->screen_ == Screen::SETUP) {
+    if (this->page_fonts_ == nullptr)
+      return;
+    if (this->model_.onboard.step == OnboardStep::LOOK && this->skin_ != nullptr) {
+      // The real page of the day in this skin, with the choice over its foot.
+      this->skin_->draw(d, Screen::IDLE, onboard_preview_model(this->model_));
+      int n = 1;
+      for (size_t i = 0; i < this->skins_.size(); i++)
+        if (this->skins_[i] == this->skin_)
+          n = i + 1;
+      onboard_look_bar(d, this->model_, *this->page_fonts_, this->skin_->id(), n, this->skins_.size());
+    } else {
+      onboard_draw(d, this->model_, *this->page_fonts_);
+    }
+    return;
+  }
   if (page_screen(this->screen_) && !(this->skin_ != nullptr && this->skin_->own_page(this->screen_))) {
     if (this->page_fonts_ != nullptr)
       pages_draw(d, this->screen_, this->model_, *this->page_fonts_);

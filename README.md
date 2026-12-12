@@ -222,8 +222,18 @@ Assistant names the device's actions.
 
 ## Quick start
 
-Requires **ESPHome 2026.7.0+**. The full walk-through, including a backup of the
-factory firmware first, is in [docs/installation.md](docs/installation.md).
+**From the browser, nothing to build.** Open the
+[install page](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/) in
+Chrome or Edge, plug the Note 4 in by USB-C and press **Connect and install**.
+The page puts the ready-made firmware on it and gives it your Wi-Fi over the
+cable; then the Note 4 asks for its language, room, listening and look on its
+own screen. Home Assistant finds it, and new versions arrive there as a
+firmware update.
+
+**Your own config in ESPHome.** For everything the substitutions offer (wake
+word sound, timezone, an external speaker, only the skins you want). Requires
+**ESPHome 2026.7.0+**. The full walk-through, including a backup of the factory
+firmware first, is in [docs/installation.md](docs/installation.md).
 
 1. Copy `secrets.example.yaml` to `secrets.yaml` and fill in your Wi-Fi (2.4 GHz).
 2. Copy **`note4-va.yaml`** next to it and edit the `substitutions:` at the top
@@ -288,6 +298,7 @@ them for you; [docs/blueprints.md](docs/blueprints.md) has the details.
 | `set_allday` | `titles` string[] | Today's all-day items |
 | `set_home` | `labels` string[], `values` string[], `alerts` bool[] | The house page, up to eight cells |
 | `set_home_icons` | `icons` string[] | One pictogram per house cell |
+| `set_weather_now` | `condition`, `temperature` float, `high` float, `low` float (NaN for none) | Weather now on the page of the day, for a device without its own `weather_entity`. The forecast blueprint sends it |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switch screen. Ignored during a conversation |
 
 ```yaml

@@ -64,6 +64,13 @@ substitutions:
   # says is the Assist pipeline's language, set in Home Assistant. The phrases
   # live in components/note4_ui/strings.cpp.
   language: en
+  # The first boot asks on the screen for the language, the room, listening
+  # on battery and the skin (components/note4_ui/onboard.cpp), and keeps the
+  # answers in the "Screen language", "Room", "Battery saver" and "Skin"
+  # entities. "true" in the ready-made firmware (firmware/note4.yaml); a
+  # config you write yourself already says all of it, so "false". The
+  # "Set up again" button in Home Assistant asks again either way.
+  first_run_setup: "false"
   # The weather entity for the idle screen: its state is the condition, its
   # `temperature` attribute the temperature now.
   weather_entity: weather.forecast_home
@@ -382,6 +389,25 @@ esphome:
             id(ui).set_page_big_font(id(page_big));
             auto &m = id(ui).model();
             m.room = "${room}";
+            // First-run setup: keep the answers in the entities, which restore
+            // them on every boot and show them in Home Assistant.
+            id(ui).set_onboard_handler([](const note4_ui::OnboardResult &r) {
+              id(setup_done) = true;
+              auto lang = id(screen_language).make_call();
+              lang.set_option(r.language);
+              lang.perform();
+              auto room = id(room_text).make_call();
+              room.set_value(r.room);
+              room.perform();
+              if (r.battery_saver) id(battery_saver).turn_on();
+              else id(battery_saver).turn_off();
+              auto skin = id(skin_select).make_call();
+              skin.set_option(r.skin);
+              skin.perform();
+              // Globals reach flash only every minute; a device unplugged
+              // right after setup must not ask again.
+              global_preferences->sync();
+            });
     # Apply the restored mic gain. The template number restores its value and
     # publishes it, but setup() does not fire the set_action, so the audio stack
     # would otherwise sit on the compiled default while HA showed the saved
@@ -426,6 +452,12 @@ esphome:
             if (!want.empty() && !id(ui).set_skin(want))
               ESP_LOGW("skin", "Skin \"%s\" is not in this build (add base/skins/%s.yaml to packages); keeping \"%s\"",
                        want.c_str(), want.c_str(), id(ui).skin_id().c_str());
+            // The restored language and room (the substitutions are only
+            // their first values).
+            id(ui).set_language(id(screen_language).current_option().str());
+            id(ui).model().room = id(room_text).state;
+            if (!id(setup_done))
+              id(ui).onboard_start(App.get_name(), App.get_friendly_name(), id(battery_saver).state);
         - script.execute: ui_clock
     - priority: 600
       then:
@@ -744,6 +776,33 @@ api:
 
     # idle / agenda / weather / home / night / timer. For an automation, or for
     # Assist via a script exposed to it.
+    # Weather now, for a device built without a weather entity (the ready-made
+    # firmware, firmware/note4.yaml): the forecast blueprint sends it. The HA
+    # condition keyword ("rainy"), the temperature, and today's high and low
+    # (NaN for none).
+    - action: set_weather_now
+      variables:
+        condition: string
+        temperature: float
+        high: float
+        low: float
+      then:
+        - lambda: |-
+            auto &m = id(ui).model();
+            const std::string c(condition);
+            const bool moved = c != m.condition_icon || std::isnan(m.temp_now) ||
+                               lroundf(m.temp_now) != lroundf(temperature) ||
+                               std::isnan(m.temp_hi) != std::isnan(high) || std::isnan(m.temp_lo) != std::isnan(low) ||
+                               (!std::isnan(high) && lroundf(m.temp_hi) != lroundf(high)) ||
+                               (!std::isnan(low) && lroundf(m.temp_lo) != lroundf(low));
+            if (!moved) return;
+            m.condition_icon = c;
+            m.condition = note4_ui::condition_text(*m.tr, c);
+            m.temp_now = temperature;
+            m.temp_hi = high;
+            m.temp_lo = low;
+            if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed_lazy();
+
     - action: show_screen
       variables:
         name: string
@@ -764,9 +823,11 @@ wifi:
   on_connect:
     - lambda: id(ui).model().wifi = true;
     - script.execute: ui_status_changed
+    - script.execute: ui_setup_status
   on_disconnect:
     - lambda: id(ui).model().wifi = false;
     - script.execute: ui_status_changed
+    - script.execute: ui_setup_status
 
 captive_portal:
 
@@ -1545,6 +1606,11 @@ globals:
     type: bool
     restore_value: false
     initial_value: "false"
+  # The first-run setup has been answered (first_run_setup, onboard.cpp).
+  - id: setup_done
+    type: bool
+    restore_value: true
+    initial_value: "!${first_run_setup}"
   # The listening screen's waveform: whether the mic level is wanted, the last
   # level (written on the audio task, read on the main loop), and when the
   # listening started, for the seconds counter.
@@ -1788,9 +1854,17 @@ script:
     parameters:
       dir: int
     then:
+      # During the first-run setup UP and DOWN move its highlight instead.
+      - if:
+          condition:
+            lambda: return id(ui).onboarding();
+          then:
+            - lambda: |-
+                id(ui).onboard_button(dir < 0 ? note4_ui::Note4UI::Button::UP : note4_ui::Note4UI::Button::DOWN);
       - if:
           condition:
             and:
+              - lambda: return !id(ui).onboarding();
               - not:
                   voice_assistant.is_running:
               - switch.is_off: timer_ringing
@@ -1866,6 +1940,14 @@ script:
   # Wi-Fi or HA came or went. Rare, and the status marks are not a live
   # region, so a full refresh of the page of the day - but only once the
   # device is past booting, or every boot would flash the panel three times.
+  # The setup's last screen says how to get on Wi-Fi, or how Home Assistant
+  # finds the device: redraw it when that changes.
+  - id: ui_setup_status
+    then:
+      - lambda: |-
+          if (id(ui).onboarding() && id(ui).model().onboard.step == note4_ui::OnboardStep::DONE)
+            id(ui).changed(false);
+
   - id: ui_status_changed
     then:
       - if:
@@ -2238,15 +2320,23 @@ script:
           else:
             - if:
                 condition:
-                  or:
-                    - voice_assistant.is_running:
-                    - lambda: return id(tts_reply_active);
+                  # The first-run setup: OK confirms the answer (and the last
+                  # press leaves it, without starting a conversation).
+                  lambda: return id(ui).onboarding();
                 then:
-                  - script.execute:
-                      id: stop_all
-                      source: "OK button"
+                  - lambda: id(ui).onboard_button(note4_ui::Note4UI::Button::OK);
                 else:
-                  - script.execute: tap_to_talk
+                  - if:
+                      condition:
+                        or:
+                          - voice_assistant.is_running:
+                          - lambda: return id(tts_reply_active);
+                      then:
+                        - script.execute:
+                            id: stop_all
+                            source: "OK button"
+                      else:
+                        - script.execute: tap_to_talk
 
 # A DEAF DEVICE IS THE ONE FAILURE THAT MATTERS HERE, so this is the backstop.
 #
@@ -2507,6 +2597,16 @@ button:
           gpio_hold_dis(latch);
           gpio_set_level(latch, 0);
           gpio_hold_en(latch);
+
+  # The first-run setup again: language, room, listening and look, asked on
+  # the device's screen.
+  - platform: template
+    id: setup_again_btn
+    name: "Set up again"
+    icon: mdi:cog-refresh
+    entity_category: config
+    on_press:
+      - lambda: id(ui).onboard_start(App.get_name(), App.get_friendly_name(), id(battery_saver).state);
 
 number:
   # Live mic sensitivity, in dB, post-AEC. See `mic_gain_default` up top for what
@@ -2891,6 +2991,52 @@ select:
             call.set_option(keep);
             call.perform();
           }
+
+  # On-screen language. The substitution `language` is only its first value;
+  # the first-run setup and Home Assistant change it live.
+  - platform: template
+    id: screen_language
+    name: "Screen language"
+    icon: mdi:translate
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    options:
+      - en
+      - pl
+      - de
+      - nl
+      - fr
+      - es
+    initial_option: ${language}
+    on_value:
+      - lambda: |-
+          if (!id(ui_ready)) return;   // applied at on_boot -500
+          if (!id(ui).set_language(x.str())) return;
+          auto &m = id(ui).model();
+          m.condition = note4_ui::condition_text(*m.tr, m.condition_icon);
+      # Weekday and date in the new language, and the page redrawn.
+      - script.execute: ui_clock
+
+# The room on the page of the day. The substitution `room` is only its first
+# value; the first-run setup and Home Assistant change it.
+text:
+  - platform: template
+    id: room_text
+    name: "Room"
+    icon: mdi:door
+    entity_category: config
+    mode: text
+    max_length: 40
+    optimistic: true
+    restore_value: true
+    initial_value: "${room}"
+    on_value:
+      - lambda: |-
+          auto &m = id(ui).model();
+          if (m.room == x) return;
+          m.room = x;
+          if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::IDLE) id(ui).changed(false);
 
 text_sensor:
   # What the external speaker is doing. Used to end the replying phase exactly

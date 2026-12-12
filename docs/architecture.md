@@ -42,7 +42,7 @@ esphome compile ci/local.yaml
 |---|---|
 | `substitutions` | Everything a user might change, with the reasons for each default. |
 | `on_boot` | Priority 1100: power latch (GPIO17) and codec rail (GPIO42) before the I2C bus. 250: installs the refresh handler that maps UI refreshes onto the driver, sets the language and the shared-page fonts. -100: applies the restored mic gain. -500: applies the restored skin, after the skin packages have registered. |
-| `api: actions` | `set_now`, `set_forecast`, `set_events`, `set_allday`, `set_home`, `set_home_icons`, `show_screen`. Each fills the UI model, returns early when nothing changed, and asks for the cheapest refresh that shows the change. |
+| `api: actions` | `set_now`, `set_forecast`, `set_events`, `set_allday`, `set_home`, `set_home_icons`, `set_weather_now`, `show_visual`, `show_screen`. Each fills the UI model, returns early when nothing changed, and asks for the cheapest refresh that shows the change. |
 | `time` | The PCF8563 real-time clock with the POSIX `timezone`, and Home Assistant's time, written back to the RTC on every sync. |
 | `display`, `note4_ui` | The panel (`update_interval: never`: it only refreshes when the UI asks) and the UI component. |
 | Audio | `esp_audio_stack`, `esp_aec`, microphone, speaker, media player. See [Audio](#audio). |

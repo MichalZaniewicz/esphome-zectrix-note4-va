@@ -4,7 +4,35 @@ This page takes you from a Note 4 in its box to a voice assistant in Home
 Assistant. Expect the first build to take a while: ESPHome downloads the
 toolchain, the fonts of every skin you keep, and the audio components.
 
-## What you need
+## The quick way: install from the browser
+
+The [install page](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/)
+flashes a ready-made firmware (`firmware/note4.yaml`, built by the *Install
+page* workflow on every change to the firmware) with
+[ESP Web Tools](https://esphome.github.io/esp-web-tools/). You need Chrome or
+Edge on a computer and a USB-C data cable; nothing to install or build.
+
+1. **Connect and install.** Pick the Note 4's serial port. Coming from the
+   factory firmware, choose to erase the device (back it up first, see below).
+2. **Wi-Fi.** When the image is written, the same window asks for your network
+   and sends it to the device over the cable (Improv). Without the cable, the
+   device opens its own access point after a minute, named like
+   `note4-3909e4`, with a captive portal.
+3. **On the device.** It asks for its screen language, room, whether to listen
+   for the wake word on battery, and its skin. ▲ ▼ choose, OK confirms. The
+   last screen gives its name in Home Assistant (`Note 4 3909e4`) and in the
+   blueprints (`note4_3909e4`).
+4. **Home Assistant** discovers it: add it, then follow
+   [Adding it to Home Assistant](#adding-it-to-home-assistant). Import the
+   forecast blueprint in any case: with no `weather_entity` of its own, the
+   ready-made firmware gets the weather from it.
+
+New builds appear in Home Assistant as the device's **Firmware** update entity
+and install over Wi-Fi. **Take control** in the ESPHome Device Builder turns
+the device into a thin config of your own (the rest of this page), from then on
+built by you.
+
+## What you need (your own config)
 
 | | |
 |---|---|
