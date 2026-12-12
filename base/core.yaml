@@ -387,6 +387,7 @@ esphome:
                                   id(page_label));
             id(ui).set_page_value_font(id(page_value));
             id(ui).set_page_big_font(id(page_big));
+            id(ui).set_notice_fonts(id(notice_xl), id(notice_l), id(notice_m));
             auto &m = id(ui).model();
             m.room = "${room}";
             // First-run setup: keep the answers in the entities, which restore
@@ -544,12 +545,15 @@ api:
             // A new day brief can wait for the next refresh; a to-do or an
             // alarm, or one going away, cannot.
             const bool brief = m.now_level == note4_ui::NowLevel::BRIEF && lvl == note4_ui::NowLevel::BRIEF;
+            const bool alarm_over = m.now_level == note4_ui::NowLevel::ALARM && lvl != note4_ui::NowLevel::ALARM;
             m.now_level = lvl;
             m.now_title = std::string(title);
             m.now_body = std::string(body);
             m.now_detail = std::string(detail);
             m.now_icon = std::string(icon);
-            if (id(ui).screen() == note4_ui::Screen::IDLE) {
+            if (alarm_over && m.notice.active && id(ui).screen() == note4_ui::Screen::IDLE) {
+              id(ui).show(note4_ui::Screen::IDLE);  // the announcement it covered comes back
+            } else if (id(ui).screen() == note4_ui::Screen::IDLE) {
               if (brief) id(ui).changed_lazy();
               else id(ui).changed(false);
             } else if (id(ui).screen() == note4_ui::Screen::NIGHT) {
@@ -774,6 +778,38 @@ api:
             then:
               - script.execute: ui_idle_later
 
+    # ANNOUNCEMENTS ON PAPER (notice.cpp). An announcement stays on the screen,
+    # in place of the page of the day, until someone presses OK; Home Assistant
+    # then gets the `esphome.note4_notice_read` event. `style`: note, important,
+    # urgent or joy. `icon`: a Material Design Icons name as HA writes it
+    # ("washing-machine" or "mdi:washing-machine"; the list is in
+    # docs/blueprints.md), the bullhorn for any other. `title` and `sender` may
+    # be empty. Sends no sound: the announcement blueprint speaks it with
+    # assist_satellite.announce, and an announcement HA speaks to the device
+    # without this action goes up as a plain note on its own (on_tts_start).
+    - action: show_notice
+      variables:
+        message: string
+        title: string
+        icon: string
+        style: string
+        sender: string
+      then:
+        - lambda: |-
+            id(ui).notice_set(std::string(message), std::string(title), std::string(icon), std::string(style),
+                              std::string(sender));
+            id(notice_set_ms) = millis();
+        - script.execute:
+            id: ui_notice_show
+            redraw: true
+
+    - action: clear_notice
+      then:
+        - lambda: |-
+            if (!id(ui).model().notice.active) return;
+            id(ui).notice_clear();
+            if (id(ui).screen() == note4_ui::Screen::NOTICE) id(ui).show(note4_ui::Screen::IDLE);
+
     # idle / agenda / weather / home / night / timer. For an automation, or for
     # Assist via a script exposed to it.
     # Weather now, for a device built without a weather entity (the ready-made
@@ -923,6 +959,23 @@ font:
     size: 34
     bpp: 4
     glyphs: ["0123456789-+"]
+  # An announcement's headline (notice.cpp), in three sizes; the 24 px step is
+  # page_title. The announcement screen is a 1-bit refresh, so these are too.
+  - id: notice_xl
+    file: "gfonts://Inter Tight@700"
+    size: 40
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: notice_l
+    file: "gfonts://Inter Tight@700"
+    size: 34
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
+  - id: notice_m
+    file: "gfonts://Inter Tight@700"
+    size: 28
+    bpp: 1
+    glyphsets: [GF_Latin_Core]
   # A picture answer's one big number (visual.cpp), with what such numbers carry.
   - id: page_big
     file: "gfonts://Inter Tight@600"
@@ -1276,7 +1329,12 @@ voice_assistant:
     - delay: 300ms
     - script.execute: ui_compose_step
   on_tts_start:
+    # An ANNOUNCEMENT (HA's assist_satellite.announce) arrives through this same
+    # trigger, but outside a conversation: nothing was listened to or thought
+    # about first. It goes on paper (ui_notice_announce), not on the answer screen.
     - lambda: |-
+        const int ph = id(voice_assistant_phase);
+        id(tts_is_announce) = ph != ${voice_assist_listening_phase_id} && ph != ${voice_assist_thinking_phase_id};
         id(tts_chars) = x.length();
         id(tts_started_ms) = millis();
         id(tts_reply_active) = true;
@@ -1308,9 +1366,17 @@ voice_assistant:
         then:
           - switch.turn_off: speaker_enable
     - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
-    - script.execute:
-        id: ui_answer
-        text: !lambda return x;
+    - if:
+        condition:
+          lambda: return id(tts_is_announce);
+        then:
+          - script.execute:
+              id: ui_notice_announce
+              text: !lambda return x;
+        else:
+          - script.execute:
+              id: ui_answer
+              text: !lambda return x;
   # `x` is the TTS media URL. This trigger also fires for HA's "announce" API
   # when no media player is attached, so announcements follow the same routing.
   on_tts_end:
@@ -1642,6 +1708,17 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: "0"
+  # Announcements: whether the speech now starting is one (on_tts_start), and
+  # when show_notice last put one up, so the spoken copy that follows from the
+  # announcement blueprint does not replace it.
+  - id: tts_is_announce
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: notice_set_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
   # Minutes left on the timer as last drawn on the page of the day.
   - id: idle_timer_minutes
     type: int
@@ -1774,6 +1851,55 @@ script:
             id(ui).changed(false);
           }
 
+  # An announcement goes up now - unless a conversation, a ringing timer or the
+  # first-run setup holds the screen: then it comes up with the page of the day
+  # (Note4UI::show). `redraw`: it changed, so draw it again if already up.
+  - id: ui_notice_show
+    parameters:
+      redraw: bool
+    then:
+      - lambda: |-
+          using note4_ui::Screen;
+          const Screen cur = id(ui).screen();
+          const bool talking = cur == Screen::LISTEN || cur == Screen::THINK ||
+                               (cur == Screen::ANSWER && (id(va).is_running() || id(tts_reply_active)));
+          if (talking || id(timer_ringing).state || id(ui).onboarding()) return;
+          if (cur != Screen::NOTICE) id(ui).show(Screen::NOTICE);
+          else if (redraw) id(ui).changed(false);
+
+  # HA spoke an announcement to the device (on_tts_start). When show_notice put
+  # one up a moment ago - the announcement blueprint does that first, with its
+  # icon and style - that one stays; otherwise the spoken words go up as a note.
+  - id: ui_notice_announce
+    parameters:
+      text: string
+    then:
+      - lambda: |-
+          const auto &n = id(ui).model().notice;
+          const bool fresh = n.active && millis() - id(notice_set_ms) < 60000;
+          if (!fresh && !text.empty()) {
+            id(ui).notice_set(text, "", "bullhorn", "note", "");
+            id(notice_set_ms) = millis();
+          }
+      - script.execute:
+          id: ui_notice_show
+          redraw: false
+
+  # OK on an announcement: read. It goes, the page of the day comes back, and
+  # Home Assistant hears of it (an automation can stop reminding).
+  - id: notice_read
+    then:
+      - homeassistant.event:
+          event: esphome.note4_notice_read
+          data:
+            device: !lambda return App.get_name();
+            message: !lambda return id(ui).model().notice.message;
+            title: !lambda return id(ui).model().notice.title;
+      - lambda: |-
+          ESP_LOGI("ui", "Announcement read");
+          id(ui).notice_clear();
+          id(ui).show(note4_ui::Screen::IDLE);
+
   # Back to the page of the day after a conversation, once it has been read.
   # Only from the conversation screens: if the user moved on (UP/DOWN), they
   # meant it.
@@ -1882,7 +2008,7 @@ script:
                   if (id(ui).model().timer_active) ring.push_back(Screen::TIMER);
                   const int n = ring.size();
                   Screen cur = id(ui).screen();
-                  if (cur == Screen::NIGHT) cur = Screen::IDLE;
+                  if (cur == Screen::NIGHT || cur == Screen::NOTICE) cur = Screen::IDLE;
                   int idx = -1;
                   for (int i = 0; i < n; i++)
                     if (ring[i] == cur) idx = i;
@@ -1934,6 +2060,7 @@ script:
           const Screen cur = id(ui).screen();
           if (night && cur == Screen::IDLE) { id(ui).show(Screen::NIGHT); return; }
           if (!night && cur == Screen::NIGHT) { id(ui).show(Screen::IDLE); return; }
+          if (cur == Screen::NOTICE) { id(ui).changed(true); return; }  // the clock in its corner
           if (cur != Screen::IDLE && cur != Screen::NIGHT) return;
           id(ui).changed(!new_day);
 
@@ -2328,15 +2455,32 @@ script:
                 else:
                   - if:
                       condition:
-                        or:
-                          - voice_assistant.is_running:
-                          - lambda: return id(tts_reply_active);
+                        # An announcement on screen: OK means "read" (and
+                        # stops it being spoken, if it still is).
+                        lambda: return id(ui).screen() == note4_ui::Screen::NOTICE;
                       then:
-                        - script.execute:
-                            id: stop_all
-                            source: "OK button"
+                        - if:
+                            condition:
+                              or:
+                                - voice_assistant.is_running:
+                                - lambda: return id(tts_reply_active);
+                            then:
+                              - script.execute:
+                                  id: stop_all
+                                  source: "OK button"
+                        - script.execute: notice_read
                       else:
-                        - script.execute: tap_to_talk
+                        - if:
+                            condition:
+                              or:
+                                - voice_assistant.is_running:
+                                - lambda: return id(tts_reply_active);
+                            then:
+                              - script.execute:
+                                  id: stop_all
+                                  source: "OK button"
+                            else:
+                              - script.execute: tap_to_talk
 
 # A DEAF DEVICE IS THE ONE FAILURE THAT MATTERS HERE, so this is the backstop.
 #
@@ -2394,6 +2538,30 @@ interval:
                 m.mic_history.back() = id(mic_level);
                 m.listen_seconds = (millis() - id(listen_started_ms)) / 1000;
                 id(ui).changed(true);
+
+  # NOTICE BLINK. An unread announcement blinks the green LED for 60 ms every
+  # 4 seconds: 1.5% of the time, so it costs next to nothing, where a steady
+  # light would cost a few milliamps for hours. Never at night, and never while
+  # the LED means "listening" (a conversation owns it then).
+  - interval: 4s
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_on: notice_blink
+              - lambda: |-
+                  if (!id(ui_ready) || id(ui_mic_active)) return false;
+                  if (id(ui).screen() != note4_ui::Screen::NOTICE || !id(ui).model().notice.active) return false;
+                  const auto t = id(rtc_time).now();
+                  if (!t.is_valid()) return true;
+                  const int sh = ${night_start}, eh = ${night_end};
+                  const bool night = sh > eh ? (t.hour >= sh || t.hour < eh) : (t.hour >= sh && t.hour < eh);
+                  return !night;
+          then:
+            - output.turn_on: led_out
+            - delay: 60ms
+            - lambda: |-
+                if (!id(ui_mic_active)) id(led_out).turn_off();
 
   # THE THIRD WAY BACK for the amplifier. An External reply cuts it; `on_end`
   # and the timer alarm restore it unconditionally. This covers `on_end` never
@@ -2717,6 +2885,16 @@ switch:
     on_turn_off:
       - lambda: |-
           if (id(ui_ready) && id(ui).screen() == note4_ui::Screen::NIGHT) id(ui).show(note4_ui::Screen::IDLE);
+
+  # A short green blink every few seconds while an announcement waits for OK
+  # (see NOTICE BLINK). Off switches it for a room where it bothers someone.
+  - platform: template
+    id: notice_blink
+    name: "Notice blink"
+    icon: mdi:led-on
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
 
   - platform: gpio
     id: speaker_enable

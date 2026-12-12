@@ -23,6 +23,10 @@ struct PageFonts {
   Font *label{nullptr};  // caps labels (hinted, 1-bit)
   Font *value{nullptr};  // house values: digits only, larger than title
   Font *big{nullptr};    // a visual answer's one number (visual.cpp)
+  // An announcement's headline (notice.cpp): 40, 34 and 28 px; below that, title.
+  Font *notice_xl{nullptr};
+  Font *notice_l{nullptr};
+  Font *notice_m{nullptr};
 };
 
 bool page_screen(Screen s);  // AGENDA, HOME, NIGHT

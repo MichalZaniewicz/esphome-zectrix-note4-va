@@ -106,11 +106,27 @@ error is written where the answer would be.
 To cut a reply short, press OK or say "Stop". The wake word also works while the
 device is talking (barge-in).
 
+## Announcements
+
+An announcement from Home Assistant ([the announcement blueprint](blueprints.md#announcement-on-paper),
+or anything HA speaks to the device with `assist_satellite.announce`) stays on
+the screen until someone presses OK. It takes the place of the page of the day,
+with the clock still ticking in its corner. Four styles: a plain **note**,
+**important** (a heavy frame and a black bar), **urgent** (the whole screen in
+negative) and **good news** (confetti). It is the same design in every skin, a
+1-bit screen, so it comes up quickly while it is being said.
+
+While it waits for OK, the green LED by the buttons gives a short blink every
+4 seconds, so you can see from across the room that there is something to read.
+It is a 60 ms flash (1.5% of the time), which costs the battery next to nothing.
+It stays dark between `night_start` and `night_end` and during a conversation,
+when the LED means "listening". The **Notice blink** switch turns it off.
+
 ## Buttons
 
 | Button | Short press | Hold |
 |---|---|---|
-| **OK** | Silences a ringing alarm; otherwise stops a conversation or reply in progress; otherwise starts a conversation. | 2 s: silences the alarm. |
+| **OK** | Silences a ringing alarm; on an announcement, marks it read; otherwise stops a conversation or reply in progress; otherwise starts a conversation. | 2 s: silences the alarm. |
 | **UP** | Previous page. | |
 | **DOWN** | Next page. | 3 s: power off (on battery). |
 
@@ -185,6 +201,7 @@ pipeline and the wake word.
 | **Set up again** | button | | Asks on the screen again for the language, the room, listening on battery and the look (the first-run setup), and sets the four entities above and **Battery saver**. |
 | **16 greys** | switch | on | On: the forecast, plan, house and page of the day get 16-grey full refreshes (about 6.6 s), with the clock ticking on top. Off: everything is black and white, with a dot raster for greys. |
 | **Night page** | switch | on | The night clock between the night hours. |
+| **Notice blink** | switch | on | A short green blink every 4 s while an announcement waits for OK. |
 | **Fast refresh** | switch | off | Experimental. Full black-and-white screen changes (listening, thinking, answer) use a faster waveform, at some cost in contrast and ghosting. |
 
 ### Listening and sound

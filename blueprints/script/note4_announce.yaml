@@ -1,0 +1,177 @@
+blueprint:
+  name: Note 4 - announcement on paper
+  description: >-
+    Puts an announcement on the Note 4 screen, with an icon and a style, and
+    says it out loud. It stays on the screen until someone presses OK; then
+    Home Assistant gets the `esphome.note4_notice_read` event (with `device`,
+    `message` and `title`), so an automation can stop reminding.
+
+
+    Create a script from this blueprint, then call it from any automation:
+    `action: script.<your script>` with `message`, and optionally `title`,
+    `icon`, `style` (note, important, urgent, joy), `sender` and `speak`.
+    Without a title the message is the headline; with one, the message goes
+    under it.
+  domain: script
+  author: Michał Zaniewicz
+  source_url: https://github.com/MichalZaniewicz/esphome-zectrix-note4-va/blob/main/blueprints/script/note4_announce.yaml
+  homeassistant:
+    min_version: "2025.8.0"
+  input:
+    device_names:
+      name: Device names
+      description: >-
+        The ESPHome `name` of each Note 4 that shows it, dashes turned into
+        underscores (`note4-va` becomes `note4_va`).
+      default: [note4_va]
+      selector:
+        text:
+          multiple: true
+    speakers:
+      name: Say it on
+      description: >-
+        The assist satellites that say it out loud when `speak` is on: the
+        Note 4's own (assist_satellite.*), and any other voice satellites you
+        like. Leave empty for a silent announcement.
+      default: []
+      selector:
+        entity:
+          domain: assist_satellite
+          multiple: true
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+fields:
+  message:
+    name: Message
+    description: >-
+      What to tell. Short reads best from across the room: "Dinner is ready",
+      "Take the laundry out before you leave".
+    required: true
+    example: Dinner is ready
+    selector:
+      text:
+        multiline: true
+  title:
+    name: Title
+    description: >-
+      Optional headline, a few words ("Laundry is done"); the message then goes
+      under it, smaller.
+    required: false
+    selector:
+      text: {}
+  icon:
+    name: Icon
+    description: >-
+      One of the icons the Note 4 carries, by its Material Design Icons name
+      (with or without "mdi:"). Any other name shows the bullhorn.
+    required: false
+    default: bullhorn
+    selector:
+      select:
+        custom_value: true
+        options:
+          - {value: bullhorn, label: "bullhorn - announcement"}
+          - {value: silverware-fork-knife, label: "silverware-fork-knife - a meal"}
+          - {value: pot-steam, label: "pot-steam - cooking"}
+          - {value: coffee, label: "coffee"}
+          - {value: washing-machine, label: "washing-machine - laundry"}
+          - {value: tumble-dryer, label: "tumble-dryer"}
+          - {value: dishwasher, label: "dishwasher"}
+          - {value: robot-vacuum, label: "robot-vacuum"}
+          - {value: broom, label: "broom - cleaning"}
+          - {value: trash-can, label: "trash-can - bins"}
+          - {value: package-variant-closed, label: "package-variant-closed - a parcel"}
+          - {value: cart, label: "cart - shopping"}
+          - {value: pill, label: "pill - medicine"}
+          - {value: water, label: "water"}
+          - {value: flower, label: "flower - plants"}
+          - {value: paw, label: "paw - pets"}
+          - {value: car, label: "car"}
+          - {value: bus, label: "bus"}
+          - {value: home, label: "home"}
+          - {value: key, label: "key"}
+          - {value: lock, label: "lock"}
+          - {value: lightbulb, label: "lightbulb - lights"}
+          - {value: window-open-variant, label: "window-open-variant - a window"}
+          - {value: thermometer, label: "thermometer"}
+          - {value: umbrella, label: "umbrella"}
+          - {value: snowflake, label: "snowflake - frost"}
+          - {value: weather-lightning-rainy, label: "weather-lightning-rainy - a storm"}
+          - {value: white-balance-sunny, label: "white-balance-sunny - sun"}
+          - {value: weather-night, label: "weather-night - night"}
+          - {value: bed, label: "bed - bedtime"}
+          - {value: shower, label: "shower - bath time"}
+          - {value: alarm, label: "alarm - a reminder"}
+          - {value: calendar, label: "calendar"}
+          - {value: school, label: "school"}
+          - {value: phone, label: "phone"}
+          - {value: email, label: "email - post"}
+          - {value: heart, label: "heart"}
+          - {value: star, label: "star"}
+          - {value: gift, label: "gift"}
+          - {value: cake-variant, label: "cake-variant - birthday"}
+          - {value: party-popper, label: "party-popper - celebration"}
+          - {value: music, label: "music"}
+          - {value: battery-alert, label: "battery-alert - charge me"}
+          - {value: check-circle, label: "check-circle - done"}
+          - {value: alert, label: "alert - warning"}
+          - {value: information, label: "information"}
+  style:
+    name: Style
+    description: >-
+      note: a plain note. important: a heavy frame and a black bar. urgent: the
+      whole screen in negative, like an alarm. joy: confetti, for good news.
+    required: false
+    default: note
+    selector:
+      select:
+        options:
+          - {value: note, label: "Note"}
+          - {value: important, label: "Important"}
+          - {value: urgent, label: "Urgent"}
+          - {value: joy, label: "Good news"}
+  sender:
+    name: From
+    description: Optional, signed under it ("Mum", "The house").
+    required: false
+    selector:
+      text: {}
+  speak:
+    name: Say it out loud
+    description: Also say it on the satellites picked in the script's settings.
+    required: false
+    default: true
+    selector:
+      boolean: {}
+
+sequence:
+  - variables:
+      devices: !input device_names
+      satellites: !input speakers
+      said: >-
+        {{ ((title ~ '. ') if title | default('') else '') ~ message }}
+  # The screen first: the device keeps this one when the spoken copy arrives.
+  - repeat:
+      for_each: "{{ devices }}"
+      sequence:
+        - action: "esphome.{{ repeat.item }}_show_notice"
+          continue_on_error: true
+          data:
+            message: "{{ message }}"
+            title: "{{ title | default('') }}"
+            icon: "{{ icon | default('bullhorn') }}"
+            style: "{{ style | default('note') }}"
+            sender: "{{ sender | default('') }}"
+  - if:
+      - condition: template
+        value_template: "{{ speak | default(true) and satellites | count > 0 }}"
+    then:
+      - action: assist_satellite.announce
+        continue_on_error: true
+        target:
+          entity_id: "{{ satellites }}"
+        data:
+          message: "{{ said }}"

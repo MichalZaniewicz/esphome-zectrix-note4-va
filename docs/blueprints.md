@@ -153,6 +153,69 @@ in the top half, typed in a smaller size when needed, and the picture takes the
 lower half. It stays up a little longer than a plain answer
 (`visual_extra_idle`, 40 s more) and is cleared by the next question.
 
+## Announcement on paper
+
+[`note4_announce.yaml`](../blueprints/script/note4_announce.yaml), Home Assistant
+2025.8 or newer. A **script** blueprint: create one script from it and call it
+from any automation. It puts the message on the Note 4 screen with an icon and a
+style, says it out loud on the satellites you pick, and the message stays on
+the screen until someone presses OK.
+
+| Input | |
+|---|---|
+| **Device names** | The device name of each Note 4 that shows it (see above). |
+| **Say it on** | The assist satellites that say it out loud: the Note 4's own (`assist_satellite.*`) and any other voice satellites. Empty: silent. |
+
+| Field | |
+|---|---|
+| `message` | What to tell. Without a title, it is the headline. |
+| `title` | Optional headline; the message then goes under it, smaller. |
+| `icon` | A Material Design Icons name, as Home Assistant writes it, with or without `mdi:`. The Note 4 carries 46 (below); any other shows the bullhorn. |
+| `style` | `note` (default), `important` (a heavy frame and a black bar), `urgent` (the whole screen in negative), `joy` (confetti, for good news). |
+| `sender` | Optional, signed under it: "Mum", "The house". |
+| `speak` | On by default: also say it out loud. |
+
+```yaml
+action: script.note_4_announcement   # the script you created
+data:
+  title: Laundry is done
+  message: Take it out before you leave.
+  icon: washing-machine
+```
+
+**While it is up** it stands in for the page of the day and the night clock,
+with the clock still ticking in its corner. UP/DOWN, a conversation or a timer
+work as usual, and the announcement comes back afterwards. An alarm on the
+"Now" card (smoke, a leak) wins over it. A new announcement replaces the one up.
+If the device sleeps for the night, the announcement stays on the paper and is
+still there when it wakes.
+
+**OK** takes it down and fires the `esphome.note4_notice_read` event, with
+`device`, `message` and `title`, so an automation can stop reminding:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.note4_notice_read
+    event_data:
+      message: Take it out before you leave.
+```
+
+An announcement Home Assistant speaks to the Note 4 any other way
+(`assist_satellite.announce`, without this script) also goes on the screen, as
+a plain note with the bullhorn.
+
+The icons: `bullhorn`, `silverware-fork-knife`, `pot-steam`, `coffee`,
+`washing-machine`, `tumble-dryer`, `dishwasher`, `robot-vacuum`, `broom`,
+`trash-can`, `package-variant-closed`, `cart`, `pill`, `water`, `flower`, `paw`,
+`car`, `bus`, `home`, `key`, `lock`, `lightbulb`, `window-open-variant`,
+`thermometer`, `umbrella`, `snowflake`, `weather-lightning-rainy`,
+`white-balance-sunny`, `weather-night`, `bed`, `shower`, `alarm`, `calendar`,
+`school`, `phone`, `email`, `heart`, `star`, `gift`, `cake-variant`,
+`party-popper`, `music`, `battery-alert`, `check-circle`, `alert`,
+`information`. They are [Material Design Icons](https://pictogrammers.com/library/mdi/)
+(Apache License 2.0), built into the firmware by `tools/notice_icons.py`.
+
 ## Device actions
 
 Home Assistant shows them as `esphome.<device name>_<action>`, for example
@@ -168,6 +231,8 @@ Home Assistant shows them as `esphome.<device name>_<action>`, for example
 | `set_home_icons` | `icons` | One pictogram per `set_home` cell: `temp`, `humidity`, `window`, `window_open`, `door`, `door_open`, `vacuum`, `power`, `leak`, `smoke`, `light`, `lock`, `plant`, or empty. |
 | `show_visual` | `kind` (`bars`, `line`, `list`, `number`), `title`, `labels`, `values`, `unit`, `conversation_only` | A picture with the answer (see above). During a conversation it waits for the answer; otherwise it is shown at once, unless `conversation_only`. |
 | `set_weather_now` | `condition` (the HA condition, `rainy`), `temperature`, `high`, `low` (NaN for none) | The weather now on the page of the day. The forecast blueprint sends it with every run, for the ready-made firmware, which has no `weather_entity` of its own. |
+| `show_notice` | `message`, `title`, `icon`, `style` (`note`, `important`, `urgent`, `joy`), `sender` | An announcement on paper (see above), kept until OK. Silent: the blueprint says it with `assist_satellite.announce`. |
+| `clear_notice` | | Takes the announcement down, without the "read" event. |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switches the screen. Ignored during a conversation; `timer` only while a timer runs. |
 
 An example:

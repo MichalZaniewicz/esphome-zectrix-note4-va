@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Announcements on paper (2026-12-12)
+Home Assistant can leave a message on the Note 4: it is said out loud and stays on the screen until someone presses OK.
+- **`Screen::NOTICE`** (`components/note4_ui/notice.cpp`): one design for every skin, 1-bit, in four styles: a plain note, important (a heavy frame and a black bar), urgent (the whole screen in negative) and good news (confetti). The headline takes the largest of four sizes that fits (new fonts `notice_xl`, `notice_l`, `notice_m`). The clock ticks in its corner.
+- **46 icons** from Material Design Icons, named as Home Assistant names them, rendered at the sizes the screen uses by `tools/notice_icons.py` into `notice_icons.h`.
+- **Device actions** `show_notice` (`message`, `title`, `icon`, `style`, `sender`) and `clear_notice`. An announcement spoken with `assist_satellite.announce` alone goes up too, as a note with the bullhorn (`on_tts_start` tells it from a reply).
+- **While it is up** it stands in for the page of the day and the night clock; pages, conversations and timers come and go over it, and an alarm on the "Now" card wins. Kept in RTC memory over the night's deep sleep.
+- **OK** takes it down and fires `esphome.note4_notice_read` (`device`, `message`, `title`).
+- **The green LED blinks** for 60 ms every 4 seconds while it waits for OK: 1.5% of the time, so the battery hardly notices. Not at night, not during a conversation; the **Notice blink** switch turns it off.
+- **Blueprint** `blueprints/script/note4_announce.yaml`: a script that shows it and says it on the satellites you pick.
+
 ### Media for 1.0 (2026-12-12)
 - **New loops in the README**, captured from the panel with sample data: the first-run setup on the device's own screen (`docs/media/setup.webp`) and pictures with the answer (`docs/media/visual.webp`).
 - **How it works** (`docs/media/how-it-works.webp`) now shows five blueprints, including the picture tool, and the `show_visual` action.

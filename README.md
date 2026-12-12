@@ -81,7 +81,9 @@ electricity prices, a timetable, recipe steps or one big number, laid out by the
 device. The
 rest of the time the device shows a **page of the day** that Home Assistant keeps
 current through four blueprints, with today's plan, tomorrow's forecast and the
-house one button away.
+house one button away. Home Assistant can also leave an **announcement on paper**:
+"Dinner is ready" or "Laundry is done", with an icon and a style, spoken and kept
+on the screen until someone presses OK.
 
 ## See it in motion
 
@@ -227,6 +229,7 @@ changes nothing, so the e-paper only refreshes when the content does. More in
 | [Tomorrow's forecast](blueprints/automation/note4_forecast.yaml) | Hourly temperature and rain for 6:00-24:00 tomorrow, high/low, when rain starts, wind, humidity, sunrise and sunset, from any weather entity with hourly and daily forecasts. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_forecast.yaml) |
 | [Today's events](blueprints/automation/note4_calendar.yaml) | The day timeline, all-day items and the "next" line from one or more calendars. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_calendar.yaml) |
 | [A picture with the answer](blueprints/script/note4_visual.yaml) | Not an automation but a tool for your LLM conversation agent: while it answers, it can put bars, a line, a list or one big number on the screen, and the device does the layout. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fnote4_visual.yaml) |
+| [Announcement on paper](blueprints/script/note4_announce.yaml) | A script to call from any automation: a message with an icon (46, named as in Home Assistant) and a style (note, important, urgent, good news), said out loud and kept on the screen until someone presses OK. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fscript%2Fnote4_announce.yaml) |
 | [The house](blueprints/automation/note4_home.yaml) | Up to eight entities for the house page (temperatures, humidity, windows, doors, locks, the vacuum, power), each with its pictogram, and alerts when something needs attention. | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMichalZaniewicz%2Fesphome-zectrix-note4-va%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnote4_home.yaml) |
 
 Every blueprint asks for the **device name**: the ESPHome `name` with dashes
@@ -287,6 +290,7 @@ The same pages are mirrored in the [wiki](https://github.com/MichalZaniewicz/esp
 - [x] Today's plan, the house page and the night clock
 - [x] Four Home Assistant blueprints
 - [x] Pictures with the answer: the LLM agent draws bars, lines, lists and numbers
+- [x] Announcements on paper: icons, four styles, kept until OK
 - [x] Battery saver with light sleep, fewer full refreshes
 - [x] Battery life over a full charge, measured: about five days with the battery saver and deep sleep at night
 - [x] Install from the browser, then set up on the device's own screen; a [configurator](https://michalzaniewicz.github.io/esphome-zectrix-note4-va/wizard/) for a config of your own
@@ -312,6 +316,8 @@ them for you; [docs/blueprints.md](docs/blueprints.md) has the details.
 | `set_home` | `labels` string[], `values` string[], `alerts` bool[] | The house page, up to eight cells |
 | `set_home_icons` | `icons` string[] | One pictogram per house cell |
 | `set_weather_now` | `condition`, `temperature` float, `high` float, `low` float (NaN for none) | Weather now on the page of the day, for a device without its own `weather_entity`. The forecast blueprint sends it |
+| `show_notice` | `message`, `title`, `icon`, `style` (`note`, `important`, `urgent`, `joy`), `sender` | An announcement on paper, kept until OK; then HA gets the `esphome.note4_notice_read` event. Silent: the announcement blueprint speaks it |
+| `clear_notice` | | Takes the announcement down |
 | `show_screen` | `name`: `idle`, `agenda`, `weather`, `home`, `night`, `timer` | Switch screen. Ignored during a conversation |
 
 ```yaml
@@ -361,7 +367,7 @@ components/
   zectrix_epd/           # e-paper display driver (SSD2683, ported from Zectrix)
   note4_ui/              # UI model, refresh policy, skins, shared pages, string tables
 blueprints/automation/   # the four Home Assistant blueprints
-blueprints/script/       # the conversation agent's tool for pictures
+blueprints/script/       # the agent's picture tool, announcements on paper
 ci/local.yaml            # validates/compiles the working tree (CI uses this)
 docs/                    # documentation, hardware notes, media
 ```

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "notice.h"
 #include "onboard.h"
 #include "pages.h"
 #include "visual.h"
@@ -75,6 +76,12 @@ void Note4UI::setup() {
   this->pm_apply_(false);
   if (this->skin_ == nullptr && !this->skins_.empty())
     this->skin_ = this->skins_.front();
+  // An announcement still up when the device went to sleep for the night.
+  if (notice_restore(this->model_)) {
+    ESP_LOGI(TAG, "Announcement kept over the night: \"%s\"", this->model_.notice.message.c_str());
+    if (this->screen_ == Screen::IDLE || this->screen_ == Screen::NIGHT)
+      this->screen_ = Screen::NOTICE;
+  }
   // First picture after boot.
   this->dirty_full_ = true;
   this->dirty_live_ = false;
@@ -182,6 +189,13 @@ void Note4UI::show(Screen s) {
     ESP_LOGD(TAG, "Setup on screen, not showing screen %d", (int) s);
     return;
   }
+  // An announcement stands in for the page of the day and the night clock,
+  // until it is read. An alarm on the "Now" card still wins.
+  if ((s == Screen::IDLE || s == Screen::NIGHT) && this->model_.notice.active &&
+      this->model_.now_level != NowLevel::ALARM)
+    s = Screen::NOTICE;
+  if (s == Screen::NOTICE && !this->model_.notice.active)
+    s = Screen::IDLE;
   this->screen_ = s;
   this->dirty_full_ = true;
   this->dirty_live_ = false;
@@ -293,6 +307,8 @@ std::vector<Rect> Note4UI::live_(Screen s) const {
       return {};
     return {Rect{0, 0, W, H}};
   }
+  if (s == Screen::NOTICE)
+    return notice_live(this->model_);
   if (page_screen(s) && !(this->skin_ != nullptr && this->skin_->own_page(s)))
     return pages_live(s, this->model_);
   return this->skin_ != nullptr ? this->skin_->live_regions(s, this->model_) : std::vector<Rect>{};
@@ -314,8 +330,41 @@ void Note4UI::set_page_big_font(Font *big) {
     this->page_fonts_->big = big;
 }
 
+void Note4UI::set_notice_fonts(Font *xl, Font *l, Font *m) {
+  if (this->page_fonts_ == nullptr)
+    return;
+  this->page_fonts_->notice_xl = xl;
+  this->page_fonts_->notice_l = l;
+  this->page_fonts_->notice_m = m;
+}
+
+void Note4UI::notice_set(const std::string &message, const std::string &title, const std::string &icon,
+                         const std::string &style, const std::string &sender) {
+  auto &n = this->model_.notice;
+  n.active = true;
+  n.message = message;
+  n.title = title;
+  n.icon = notice_icon_name(icon.empty() ? "bullhorn" : icon);
+  n.style = notice_style(style);
+  n.sender = sender;
+  n.hour = this->model_.hour;
+  n.minute = this->model_.minute;
+  notice_save(this->model_);
+  ESP_LOGI(TAG, "Announcement (%s, %s): \"%s\"", notice_style_name(n.style), n.icon.c_str(), message.c_str());
+}
+
+void Note4UI::notice_clear() {
+  this->model_.notice.active = false;
+  notice_save(this->model_);
+}
+
 void Note4UI::draw(Display &d) {
   d.fill(paper());
+  if (this->screen_ == Screen::NOTICE) {
+    if (this->page_fonts_ != nullptr)
+      notice_draw(d, this->model_, *this->page_fonts_);
+    return;
+  }
   if (this->screen_ == Screen::SETUP) {
     if (this->page_fonts_ == nullptr)
       return;
