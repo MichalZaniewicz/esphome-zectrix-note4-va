@@ -10,7 +10,7 @@ Home Assistant can leave a message on the Note 4: it is said out loud and stays 
 - **While it is up** it stands in for the page of the day and the night clock; pages, conversations and timers come and go over it, and an alarm on the "Now" card wins. Kept in RTC memory over the night's deep sleep.
 - **OK** takes it down and fires `esphome.note4_notice_read` (`device`, `message`, `title`).
 - **The green LED blinks** for 60 ms every 4 seconds while it waits for OK: 1.5% of the time, so the battery hardly notices. Not at night, not during a conversation; the **Notice blink** switch turns it off.
-- **Blueprint** `blueprints/script/note4_announce.yaml`: a script that shows it and says it on the satellites you pick.
+- **Blueprint** `blueprints/script/note4_announce.yaml`: a script that shows it and says it on the satellites you pick. It says the title and then the message, or only the message when that already contains the title ("Laundry" / "Laundry is done" is not read twice).
 
 ### Media for 1.0 (2026-12-12)
 - **New loops in the README**, captured from the panel with sample data: the first-run setup on the device's own screen (`docs/media/setup.webp`) and pictures with the answer (`docs/media/visual.webp`).

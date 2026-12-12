@@ -151,8 +151,12 @@ sequence:
   - variables:
       devices: !input device_names
       satellites: !input speakers
+      # Said once: the title, then the message, unless the message already
+      # carries the title ("Laundry" / "Laundry is done, take it out").
       said: >-
-        {{ ((title ~ '. ') if title | default('') else '') ~ message }}
+        {%- set t = title | default('') | trim -%}
+        {%- set m = message | trim -%}
+        {{ m if not t or (t | lower) in (m | lower) else t ~ '. ' ~ m }}
   # The screen first: the device keeps this one when the spoken copy arrives.
   - repeat:
       for_each: "{{ devices }}"
